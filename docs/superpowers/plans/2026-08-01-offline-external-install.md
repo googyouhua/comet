@@ -359,8 +359,9 @@ git commit -m "feat(external-source): add source types and sources.yaml parsing"
 1. `npm://...` → `{ kind: 'npm-registry' }`
 2. `file://...` → `{ kind: 'local', path: <去除 scheme 的绝对路径> }`
 3. 文件系统存在（目录或文件）→ `{ kind: 'local', path: <绝对路径> }`
-4. git URL 形态（scp 风格 `[user@]host:path`、`.git` 后缀、`http(s)://` 且非 `file://`）→ `{ kind: 'git', url }`
-5. 其余 → 抛 `ExternalSourceError`（歧义）
+4. 绝对路径（以 `/` 开头）即使不存在也按 `local` 处理（sources.yaml 可声明跨主机镜像路径，安装机可能不存在；该分支在 git 判别之前，`/` 开头不会命中任何 scheme/git 形态，不破坏优先级）
+5. git URL 形态（scp 风格 `[user@]host:path` 且 path 含 `/`、`.git` 后缀、`http(s)://` 且非 `file://`）→ `{ kind: 'git', url }`
+6. 其余 → 抛 `ExternalSourceError`（歧义）
 
 **`--source` 顶层形态判别：**
 - 以 `.tar.gz`/`.tgz` 结尾（且路径存在为文件）→ `offline-package`（离线包，Task 5 提供解包）
@@ -614,7 +615,7 @@ git commit -m "feat(external-source): classify source forms and resolve per-depe
 
 **实现要点：** ustar 头部 512 字节；typeflag `0`/`\0`（文件）、`5`（目录）；GNU `L`（longname，`data` 为文件名 + NUL 填充）、pax `x`（`path=<name>\n` 记录）；每个条目内容补齐 512 字节；结尾两个 512 字节零块。gzip 用 `zlib.gzipSync`/`zlib.gunzipSync`（文件整体不大，同步足够）。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `test/domains/external-source/tar.test.ts`：
 
@@ -689,12 +690,12 @@ describe('tar', () => {
 });
 ```
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/domains/external-source/tar.test.ts`
 Expected: FAIL，`tar.js` 不存在
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `domains/external-source/tar.ts`：
 
@@ -878,14 +879,14 @@ export async function extractTarGz(tarGz: Buffer, destDir: string): Promise<stri
 
 > 提示：`createTarGz` 内部使用 GNU `L` 长名条目，可被系统 tar 与 `tar -xzf` 正确还原（测试用例覆盖）。解包侧同时兼容系统 tar 产生的 GNU `L` 与 pax `x` 头。
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/domains/external-source/tar.test.ts`
 Expected: PASS（含与系统 `tar` 互操作的用例；若系统无 `tar` 命令，跳过两个互操作用例——在用例内用 `try/catch` 跳过，不阻塞 CI）
 
 > 若验证中发现 GNU `L` 写入与系统 tar 兼容性细节（如路径长度边界），以「系统 tar 能解包」为准修正写入逻辑，并同步更新本文件说明。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add domains/external-source/tar.ts test/domains/external-source/tar.test.ts
