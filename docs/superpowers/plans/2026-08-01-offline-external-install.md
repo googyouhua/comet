@@ -178,7 +178,7 @@ git commit -m "chore: register external-source domain module"
     ```
     `inferMirrorSubdirs` 返回形如 `{ openspec: '/abs/mirror/openspec', superpowers: '/abs/mirror/superpowers', codegraph: '/abs/mirror/codegraph' }`，仅包含实际存在的子目录。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `test/domains/external-source/sources-yaml.test.ts`：
 
@@ -228,12 +228,12 @@ describe('sources-yaml', () => {
 });
 ```
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/domains/external-source/sources-yaml.test.ts`
 Expected: FAIL，模块不存在
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `domains/external-source/types.ts`：
 
@@ -317,12 +317,12 @@ export async function inferMirrorSubdirs(
 }
 ```
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/domains/external-source/sources-yaml.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add domains/external-source/types.ts domains/external-source/sources-yaml.ts test/domains/external-source/sources-yaml.test.ts
