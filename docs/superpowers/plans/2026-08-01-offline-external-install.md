@@ -1783,7 +1783,7 @@ git commit -m "feat(integrations): support git and local sources for Superpowers
   ```
   命令构造与 Task 7 相同：无来源默认 `['install', '-g', '@colbymchenry/codegraph']`；registry 追加 `--registry`；local 直接 `['install', '-g', path]`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `test/domains/integrations/codegraph.test.ts` 新增 describe（沿用该文件既有的 mock 模式）：
 
@@ -1819,12 +1819,12 @@ describe('codegraph offline sources', () => {
 
 > 提示：`resolveCodegraphCommand` 内部调用 `isCommandAvailable('codegraph')`（一次 `which`/`where`）与可能的 `pnpm bin -g`。mock `execFileSync` 让 `which codegraph` 抛错、`pnpm bin -g` 抛错，从而 `resolveCodegraphCommand()` 返回 `null`，强制走安装分支。具体 mock 顺序参照该文件既有用例。
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/domains/integrations/codegraph.test.ts`
 Expected: 新用例 FAIL
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 ```ts
 import type { ExternalSourceValue } from '../external-source/types.js';
@@ -1864,12 +1864,12 @@ async function ensureCodegraphCli(
 
 `installCodegraph` 追加 `source?: ExternalSourceValue` 并在 `ensureCodegraphCli(projectPath, shouldInstallCli, quiet, source)` 处透传。`initializeCodegraphProject` 保持不变（不涉及安装来源；如需要，同样追加参数，本计划不做）。
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/domains/integrations/codegraph.test.ts`
 Expected: 全部 PASS（含既有用例）
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add domains/integrations/codegraph.ts test/domains/integrations/codegraph.test.ts
