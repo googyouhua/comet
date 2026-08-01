@@ -1,6 +1,18 @@
 import path from 'path';
 import os from 'os';
+import { mkdtempSync, rmSync } from 'fs';
 import { checkbox, select } from '@inquirer/prompts';
+import {
+  classifySource,
+  resolveDependencySource,
+  resolveExternalSource,
+} from '../../domains/external-source/parse.js';
+import { extractOfflineBundle } from '../../domains/external-source/bundle.js';
+import {
+  ExternalSourceError,
+  type ExternalSourceValue,
+  type ResolvedExternalSource,
+} from '../../domains/external-source/types.js';
 import { platformSelectPrompt } from './platform-select-prompt.js';
 import {
   PLATFORMS,
@@ -138,6 +150,23 @@ async function selectWorkflow(
 
 function includesWorkflow(selection: InitWorkflowSelection, workflow: CometWorkflow): boolean {
   return selection === 'both' || selection === workflow;
+}
+
+// OpenSpec and CodeGraph installers only understand `local` and `npm-registry`
+// sources; a `git` source would be silently ignored and fall back to the public
+// registry, which breaks the --offline guarantee. Superpowers deliberately
+// supports git URLs (a mirror clone target) and never falls back silently.
+function assertOfflineSourceSupported(
+  dep: 'openspec' | 'codegraph',
+  source: ExternalSourceValue | null,
+  offline: boolean,
+  lang: string,
+): void {
+  if (offline && source?.kind === 'git') {
+    throw new ExternalSourceError(
+      `${t(lang, 'offlineSourceInvalid')} ${dep} offline source must not be a git URL "${source.url}"; use a local directory or npm-registry mirror instead (a git source would fall back to the public registry and break --offline)`,
+    );
+  }
 }
 
 type InstallStatus = 'installed' | 'skipped' | 'failed';
@@ -480,6 +509,12 @@ export async function initCommand(
   const projectPath = path.resolve(targetPath);
   const log = options.json ? () => undefined : console.log;
 
+  // An offline bundle is unpacked into a temp dir whose lifetime must span the
+  // three installer calls (they read the source path through exec); it is
+  // cleaned up at the end of initCommand, after the installers have finished.
+  let externalSource: ResolvedExternalSource | null = null;
+  let offlineTempDir: string | null = null;
+
   if (options.offline && !options.source) {
     throw new Error(t(options.language, 'offlineRequiresSource'));
   }
@@ -697,6 +732,20 @@ export async function initCommand(
     ['zcode', 'mimocode'].includes(id),
   );
 
+  if (options.source) {
+    try {
+      let root = options.source;
+      if (classifySource(options.source) === 'offline-package') {
+        offlineTempDir = mkdtempSync(path.join(os.tmpdir(), 'comet-offline-install-'));
+        root = (await extractOfflineBundle(options.source, offlineTempDir)).root;
+      }
+      externalSource = await resolveExternalSource(root, { strict: options.offline === true });
+    } catch (error) {
+      if (offlineTempDir) rmSync(offlineTempDir, { recursive: true, force: true });
+      throw error;
+    }
+  }
+
   const selectedNpmDeps = await selectNpmDeps(
     projectPath,
     spPlatformIds,
@@ -707,6 +756,28 @@ export async function initCommand(
   const shouldInstallOpenSpecCli = selectedNpmDeps.has('openspec');
   const shouldInstallSuperpowers = selectedNpmDeps.has('superpowers');
   const shouldInstallCodegraphCli = selectedNpmDeps.has('codegraph');
+
+  let openSpecSource: ExternalSourceValue | null = null;
+  let superpowersSource: ExternalSourceValue | null = null;
+  let codegraphSource: ExternalSourceValue | null = null;
+  if (externalSource) {
+    try {
+      openSpecSource = resolveDependencySource('openspec', externalSource, {
+        offline: options.offline === true,
+      });
+      assertOfflineSourceSupported('openspec', openSpecSource, options.offline === true, lang);
+      superpowersSource = resolveDependencySource('superpowers', externalSource, {
+        offline: options.offline === true,
+      });
+      codegraphSource = resolveDependencySource('codegraph', externalSource, {
+        offline: options.offline === true,
+      });
+      assertOfflineSourceSupported('codegraph', codegraphSource, options.offline === true, lang);
+    } catch (error) {
+      if (offlineTempDir) rmSync(offlineTempDir, { recursive: true, force: true });
+      throw error;
+    }
+  }
   const requiresClassicArtifactRoot =
     scope === 'project' &&
     workflowDecision !== null &&
@@ -763,6 +834,7 @@ export async function initCommand(
         (error) => {
           osFailureReason = error.message;
         },
+        openSpecSource ?? undefined,
       );
       if (osGlobalStatus === 'installed' && requiresClassicArtifactRoot) {
         await assertClassicProjectMutationAllowed?.();
@@ -811,6 +883,7 @@ export async function initCommand(
         scope,
         spPlatformIds,
         true,
+        superpowersSource ?? undefined,
       );
       log(`  Superpowers: ${spGlobalStatus}`);
     }
@@ -1008,7 +1081,13 @@ export async function initCommand(
     const cgGlobalStatus =
       options.codegraph === 'init'
         ? await initializeCodegraphProject(projectPath, true, options.json === true)
-        : await installCodegraph(projectPath, scope, true, options.json === true);
+        : await installCodegraph(
+            projectPath,
+            scope,
+            true,
+            options.json === true,
+            codegraphSource ?? undefined,
+          );
     log(`  CodeGraph: ${cgGlobalStatus}`);
     for (const r of results) {
       r.codegraph = cgGlobalStatus;
@@ -1227,6 +1306,7 @@ export async function initCommand(
 
   const failures = results.flatMap((result) => result.failures);
   const completionStatus = failures.length > 0 || finalizationFailure ? 'incomplete' : 'complete';
+  if (offlineTempDir) rmSync(offlineTempDir, { recursive: true, force: true });
 
   if (options.json) {
     console.log(

@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
 
@@ -47,7 +48,7 @@ vi.mock('../../domains/skill/platform-install.js', () => ({
 
 vi.mock('../../domains/integrations/openspec.js', () => ({
   installOpenSpec: vi.fn(async () => 'installed'),
-  isCommandAvailable: vi.fn(async () => false),
+  isCommandAvailable: vi.fn(() => false),
   isProjectMutationGuardError: vi.fn(
     (error: unknown) => (error as Error | undefined)?.name === 'ProjectMutationGuardError',
   ),
@@ -58,9 +59,9 @@ vi.mock('../../domains/integrations/superpowers.js', () => ({
 }));
 
 vi.mock('../../domains/integrations/codegraph.js', () => ({
-  hasCodegraphProjectIndex: vi.fn(async () => false),
+  hasCodegraphProjectIndex: vi.fn(() => false),
   initializeCodegraphProject: vi.fn(async () => 'installed'),
-  inspectCodegraphIndex: vi.fn(async () => ({
+  inspectCodegraphIndex: vi.fn(() => ({
     status: 'cli_missing',
     reindexRecommended: false,
     pendingRefs: 0,
@@ -95,5 +96,59 @@ describe('offline option validation', () => {
     } finally {
       await fs.rm(projectPath, { recursive: true, force: true });
     }
+  });
+});
+
+describe('init offline flow', () => {
+  let tmpDir: string;
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    tmpDir = mkdtempSync(path.join(os.tmpdir(), 'comet-init-offline-'));
+  });
+  afterEach(() => {
+    rmSync(tmpDir, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  it('passes the resolved mirror source into all three installers', async () => {
+    mkdirSync(path.join(tmpDir, 'openspec'));
+    mkdirSync(path.join(tmpDir, 'superpowers'));
+    mkdirSync(path.join(tmpDir, 'codegraph'));
+    const { initCommand } = await import('../../app/commands/init.js');
+    const { installOpenSpec } = await import('../../domains/integrations/openspec.js');
+    const { installSuperpowersForPlatforms } =
+      await import('../../domains/integrations/superpowers.js');
+    const { installCodegraph } = await import('../../domains/integrations/codegraph.js');
+
+    await initCommand(tmpDir, {
+      yes: true,
+      scope: 'global',
+      offline: true,
+      source: tmpDir,
+    });
+
+    const openSpecArgs = vi.mocked(installOpenSpec).mock.calls.at(-1);
+    expect(openSpecArgs?.at(-1)).toEqual(expect.objectContaining({ kind: 'local' }));
+    const superpowersArgs = vi.mocked(installSuperpowersForPlatforms).mock.calls.at(-1);
+    expect(superpowersArgs?.at(-1)).toEqual(expect.objectContaining({ kind: 'local' }));
+    const codegraphArgs = vi.mocked(installCodegraph).mock.calls.at(-1);
+    expect(codegraphArgs?.at(-1)).toEqual(expect.objectContaining({ kind: 'local' }));
+  });
+
+  it('rejects a git source for OpenSpec under --offline instead of silently falling back to the public registry', async () => {
+    mkdirSync(path.join(tmpDir, 'superpowers'));
+    mkdirSync(path.join(tmpDir, 'codegraph'));
+    writeFileSync(
+      path.join(tmpDir, 'sources.yaml'),
+      'sources:\n  openspec: git@example.com:org/openspec.git\n',
+    );
+    const { initCommand } = await import('../../app/commands/init.js');
+    const { installOpenSpec } = await import('../../domains/integrations/openspec.js');
+
+    await expect(
+      initCommand(tmpDir, { yes: true, scope: 'global', offline: true, source: tmpDir }),
+    ).rejects.toThrow(/openspec.*git|git.*openspec|offline/iu);
+    expect(installOpenSpec).not.toHaveBeenCalled();
   });
 });
