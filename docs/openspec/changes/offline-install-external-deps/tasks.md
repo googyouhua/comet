@@ -1,8 +1,8 @@
 ## 1. 来源抽象与参数透传
 
 - [ ] 1.1 在 `domains/` 新增 `ExternalSource` 抽象模块：镜像根目录/清单/离线包解析、`sources.yaml` 与子目录结构推断、各依赖来源值解析与校验
-- [ ] 1.2 `app/cli/index.ts`：`init` / `update` 增加 `--offline` 与 `--source <source>` 选项
-- [ ] 1.3 `InitOptions` / `UpdateOptions` 增加 `offline?`、`source?` 字段，`--offline` 无 `--source` 时报错
+- [x] 1.2 `app/cli/index.ts`：`init` / `update` 增加 `--offline` 与 `--source <source>` 选项
+- [x] 1.3 `InitOptions` / `UpdateOptions` 增加 `offline?`、`source?` 字段，`--offline` 无 `--source` 时报错
 - [ ] 1.4 参数透传到三类外部依赖安装入口（`installOpenSpec`、`installSuperpowersForPlatforms`、`installCodegraph`）
 
 ## 2. 各外部依赖离线安装

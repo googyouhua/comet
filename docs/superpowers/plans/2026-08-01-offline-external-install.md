@@ -1970,7 +1970,7 @@ git commit -m "feat: add offline install i18n copy (en/zh)"
   - `UpdateOptions` 增加 `offline?: boolean; source?: string;`
   - 校验：`options.offline === true && !options.source` → 抛错（文案用 `t(lang, 'offlineRequiresSource')`）
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `test/app/init.test.ts`（或新文件 `test/app/init-offline.test.ts`）中：
 
@@ -1991,12 +1991,12 @@ describe('init offline option validation', () => {
 
 > 提示：`initCommand` 的校验放在函数体最前面（`printCometBanner` 之前），这样单测直接以 `initCommand` 调用触发，不必依赖真实 CLI 解析。若 banner 输出干扰单测，可先用 `vi.spyOn(console, 'log').mockImplementation(() => {})` 静默。
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/app/init-offline.test.ts`
 Expected: FAIL，`offline`/`source` 尚未出现在 `InitOptions` 类型中且无校验
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `app/commands/init.ts` `InitOptions` 增加字段：
 
@@ -2033,12 +2033,12 @@ if (options.offline && !options.source) {
 
 update 命令同样追加这两个 `.option(...)`。
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/app/init-offline.test.ts test/app/update.test.ts test/app/cli-smoke.test.ts`
 Expected: 全部 PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/cli/index.ts app/commands/init.ts app/commands/update.ts test/app/init-offline.test.ts
