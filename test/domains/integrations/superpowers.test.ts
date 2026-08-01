@@ -381,3 +381,37 @@ describe('superpowers', () => {
     });
   });
 });
+
+describe('superpowers offline sources', () => {
+  it('replaces the source with a local directory', async () => {
+    const { buildSuperpowersInstallCommand } =
+      await import('../../../domains/integrations/superpowers.js');
+    const cmd = buildSuperpowersInstallCommand('/tmp', 'project', ['claude'], {
+      kind: 'local',
+      path: '/opt/mirrors/superpowers',
+    });
+    expect(cmd.args).toContain('/opt/mirrors/superpowers');
+    expect(cmd.args).not.toContain('obra/superpowers');
+  });
+
+  it('replaces the source with a git mirror URL', async () => {
+    const { buildSuperpowersInstallCommand } =
+      await import('../../../domains/integrations/superpowers.js');
+    const cmd = buildSuperpowersInstallCommand('/tmp', 'project', ['claude'], {
+      kind: 'git',
+      url: 'git@gitlab.example.com:org/superpowers.git',
+    });
+    expect(cmd.args).toContain('git@gitlab.example.com:org/superpowers.git');
+  });
+
+  it('rejects npm-registry sources for superpowers', async () => {
+    const { buildSuperpowersInstallCommand } =
+      await import('../../../domains/integrations/superpowers.js');
+    expect(() =>
+      buildSuperpowersInstallCommand('/tmp', 'project', ['claude'], {
+        kind: 'npm-registry',
+        registryUrl: 'npm://registry.example.com',
+      }),
+    ).toThrow(/not supported|npm-registry/i);
+  });
+});

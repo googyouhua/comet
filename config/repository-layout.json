@@ -109,6 +109,7 @@
     "dashboard",
     "engine",
     "eval",
+    "external-source",
     "factory",
     "integrations",
     "skill",

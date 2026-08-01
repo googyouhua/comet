@@ -170,6 +170,70 @@ Native stores artifacts under `docs/comet/` by default. To use another project-r
 comet init --workflow native --root artifacts
 ```
 
+## Offline Install of External Dependencies
+
+`comet init` / `comet update` install external dependencies (OpenSpec CLI, Superpowers, CodeGraph CLI) from public sources by default. For intranet or fully offline environments, package the offline resources once on a networked machine, then install from a local source with `--offline --source`; the default public-source behavior is unchanged.
+
+### Packaging the offline bundle
+
+Run once on a networked machine to prepare a bundle for offline use:
+
+```bash
+comet bundle offline ./mirror --components openspec --components superpowers
+```
+
+This produces `comet-offline-<version>.tar.gz` (containing `manifest.json` and per-component resources) under `./mirror`. Repeat `--components` to package only the components you need; omitting it packages all components:
+
+```text
+Usage: comet bundle offline [options] <out-dir>
+
+Package OpenSpec, Superpowers, and CodeGraph offline install resources
+
+Options:
+  --components <name>  Component to include (default: [])
+  --json               Output as JSON
+  -h, --help           display help for command
+```
+
+### Offline install
+
+```bash
+comet init --offline --source /path/to/mirror
+```
+
+`--source` accepts three forms:
+
+- **Mirror root directory**: containing `openspec/`, `superpowers/`, `codegraph/` subdirectories, or a `sources.yaml` (used first when present)
+- **Manifest file** (`.yaml` / `.yml` / `.json`): declaratively lists each dependency's mirror address
+- **Offline package** (`.tar.gz`): produced by `comet bundle offline`; extracted and installed following `manifest.json`
+
+Example `sources.yaml`:
+
+```yaml
+sources:
+  openspec: npm://registry.example.com
+  superpowers: git@gitlab.example.com:org/superpowers.git
+  codegraph: file:///opt/mirrors/codegraph
+```
+
+Dependency source values support three forms: `npm://` points to a private npm registry; `file://` or a local path points to a cloned repository directory / tarball; a git URL (https / ssh / scp syntax) points to a git mirror repository.
+
+Updating external dependencies works the same way:
+
+```bash
+comet update --offline --source <source>
+```
+
+### Diagnostics
+
+```bash
+comet doctor --source <source>
+```
+
+Validates that the offline source exists and is complete; warns when an offline package is stale (built more than 30 days ago).
+
+See the [offline install design doc](docs/openspec/changes/offline-install-external-deps/design.md) for details.
+
 ## Support for OpenClaw and Hermes, and other AI platforms
 
 For platforms that use the generic `skills` CLI directly, you can install the Comet skill package with:

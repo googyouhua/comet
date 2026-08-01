@@ -55,6 +55,7 @@ import {
   bundleReviewSummaryCommand,
   bundleReviewCommand,
 } from '../commands/bundle.js';
+import { bundleOfflineCommand } from '../commands/bundle-offline.js';
 
 const program = new Command();
 const collect = (value: string, previous: string[]): string[] => [...previous, value];
@@ -85,6 +86,11 @@ program
     ]),
   )
   .option('--root <artifact-root>', 'Native artifact root relative to the project')
+  .option('--offline', 'Install external dependencies from an offline source')
+  .option(
+    '--source <source>',
+    'Offline source: mirror root directory, .yaml/.yml/.json manifest, or .tar.gz offline package',
+  )
   .action(async (targetPath = '.', options) => {
     const result = await initCommand(targetPath, { ...options, artifactRoot: options.root });
     process.exitCode = exitCodeForCommandResult(result);
@@ -157,6 +163,7 @@ program
       'project',
     ]),
   )
+  .option('--source <source>', 'Diagnose an offline external dependency source')
   .action(async (targetPath = '.', options) => {
     await doctorCommand(targetPath, options);
   });
@@ -172,6 +179,11 @@ program
   .option('--current-project', 'Update only the current project')
   .option('--self-update', 'Update the Comet npm package before refreshing project assets')
   .option('--skip-self-update', 'Skip the Comet npm package self-update')
+  .option('--offline', 'Install external dependencies from an offline source')
+  .option(
+    '--source <source>',
+    'Offline source: mirror root directory, .yaml/.yml/.json manifest, or .tar.gz offline package',
+  )
   .addOption(new Option('--skip-npm', 'Deprecated alias for --skip-self-update').hideHelp())
   .action(async (targetPath = '.', options) => {
     const result = await updateCommand(targetPath, options);
@@ -617,6 +629,16 @@ bundle
   .option('--json', 'Output as JSON')
   .action(async (name, options) => {
     await bundleDistributeCommand(name, options);
+  });
+
+bundle
+  .command('offline <out-dir>')
+  .description('Package OpenSpec, Superpowers, and CodeGraph offline install resources')
+  .option('--components <name>', 'Component to include', collect, [])
+  .option('--json', 'Output as JSON')
+  .action(async (outDir, options) => {
+    const result = await bundleOfflineCommand(outDir, options);
+    process.exitCode = exitCodeForCommandResult(result);
   });
 
 function errorMessage(error: unknown): string {

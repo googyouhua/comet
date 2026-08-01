@@ -213,3 +213,48 @@ describe('codegraph', () => {
     );
   });
 });
+
+describe('codegraph offline sources', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.resetModules();
+    mockedExecFileSync.mockImplementation((command: unknown, args?: unknown) => {
+      const cmd = String(command);
+      const cmdArgs = Array.isArray(args) ? args.map(String) : [];
+      if ((cmd === 'where' || cmd === 'which') && cmdArgs[0] === 'codegraph') {
+        throw new Error('not on PATH');
+      }
+      if ((cmd === 'pnpm' || cmd === 'pnpm.cmd') && cmdArgs.join(' ') === 'bin -g') {
+        throw new Error('pnpm has no global bin');
+      }
+      return Buffer.from('ok');
+    });
+  });
+
+  it('appends --registry for an npm registry source', async () => {
+    const { ensureCodegraphCli } = await import('../../../domains/integrations/codegraph.js');
+    const result = await ensureCodegraphCli('/tmp', true, true, {
+      kind: 'npm-registry',
+      registryUrl: 'npm://registry.example.com',
+    });
+    expect(result).toBeNull();
+    expect(vi.mocked(execFileSync)).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.arrayContaining(['--registry', 'npm://registry.example.com']),
+      expect.anything(),
+    );
+  });
+
+  it('installs a local tarball path', async () => {
+    const { ensureCodegraphCli } = await import('../../../domains/integrations/codegraph.js');
+    await ensureCodegraphCli('/tmp', true, true, {
+      kind: 'local',
+      path: '/opt/mirrors/codegraph-1.tgz',
+    });
+    expect(vi.mocked(execFileSync)).toHaveBeenCalledWith(
+      expect.any(String),
+      ['install', '-g', '/opt/mirrors/codegraph-1.tgz'],
+      expect.anything(),
+    );
+  });
+});

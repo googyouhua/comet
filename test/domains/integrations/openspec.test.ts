@@ -1267,4 +1267,42 @@ describe('openspec', () => {
       });
     });
   });
+
+  describe('ensureOpenSpecCli offline sources', () => {
+    it('appends --registry for an npm registry source', async () => {
+      mockedExecFileSync.mockReturnValueOnce(Buffer.from(''));
+      mockedExecFileSync.mockReturnValueOnce(Buffer.from('/usr/bin/openspec'));
+      const { ensureOpenSpecCli } = await import('../../../domains/integrations/openspec.js');
+      const status = await ensureOpenSpecCli('/tmp', true, {
+        kind: 'npm-registry',
+        registryUrl: 'npm://registry.example.com',
+      });
+      expect(status).toBe('ready');
+      expect(mockedExecFileSync).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.arrayContaining(['--registry', 'npm://registry.example.com']),
+        expect.anything(),
+      );
+    });
+
+    it('installs a local tarball path instead of the registry package', async () => {
+      mockedExecFileSync.mockReturnValueOnce(Buffer.from(''));
+      mockedExecFileSync.mockReturnValueOnce(Buffer.from('/usr/bin/openspec'));
+      const { ensureOpenSpecCli } = await import('../../../domains/integrations/openspec.js');
+      await ensureOpenSpecCli('/tmp', true, {
+        kind: 'local',
+        path: '/opt/mirrors/openspec-1.5.0.tgz',
+      });
+      expect(mockedExecFileSync).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.not.arrayContaining(['@fission-ai/openspec@latest']),
+        expect.anything(),
+      );
+      expect(mockedExecFileSync).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.arrayContaining(['install', '-g', '/opt/mirrors/openspec-1.5.0.tgz']),
+        expect.anything(),
+      );
+    });
+  });
 });

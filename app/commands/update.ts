@@ -1,11 +1,23 @@
 import path from 'path';
 import os from 'os';
 import { promises as fs } from 'fs';
+import { mkdtempSync, rmSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { spawn } from 'child_process';
 import { select } from '@inquirer/prompts';
 import { fileExists, readJson } from '../../platform/fs/file-system.js';
 import { getBaseDir, hasSkills } from '../../platform/install/detect.js';
+import {
+  classifySource,
+  resolveDependencySource,
+  resolveExternalSource,
+} from '../../domains/external-source/parse.js';
+import { extractOfflineBundle } from '../../domains/external-source/bundle.js';
+import {
+  ExternalSourceError,
+  type ExternalSourceValue,
+  type ResolvedExternalSource,
+} from '../../domains/external-source/types.js';
 import {
   copyCometSkillsForPlatform,
   copyCometRulesForPlatform,
@@ -80,12 +92,32 @@ interface UpdateOptions {
   npmSkipReason?: string;
   skipPackageSelfUpdate?: boolean;
   platform?: string;
+  offline?: boolean;
+  source?: string;
+  resolvedExternalSource?: ResolvedExternalSource | null;
 }
 
 type SkillLanguage = SkillLanguageId;
 type NpmStatus = 'updated' | 'failed' | 'skipped';
 type CodegraphStatus = 'installed' | 'failed' | 'skipped';
 type OpenSpecStatus = 'installed' | 'failed' | 'skipped';
+
+// OpenSpec and CodeGraph installers only understand `local` and `npm-registry`
+// sources; a `git` source would be silently ignored and fall back to the public
+// registry, which breaks the --offline guarantee. Under --offline such a source
+// is rejected instead of touching the network.
+function assertOfflineSourceSupported(
+  dep: 'openspec' | 'codegraph',
+  source: ExternalSourceValue | null,
+  offline: boolean,
+  lang: string,
+): void {
+  if (offline && source?.kind === 'git') {
+    throw new ExternalSourceError(
+      `${t(lang, 'offlineSourceInvalid')} ${dep} offline source must not be a git URL "${source.url}"; use a local directory or npm-registry mirror instead (a git source would fall back to the public registry and break --offline)`,
+    );
+  }
+}
 
 interface NpmUpdateFailure extends Error {
   npmScope: InstallScope;
@@ -1175,6 +1207,19 @@ async function updateSingleProject(
   log: (message: string) => void,
 ): Promise<SingleProjectUpdateResult> {
   const lang = options.language ?? 'en';
+  const resolvedExternalSource = options.resolvedExternalSource ?? null;
+  let openSpecSource: ExternalSourceValue | null = null;
+  let codegraphSource: ExternalSourceValue | null = null;
+  if (resolvedExternalSource) {
+    openSpecSource = resolveDependencySource('openspec', resolvedExternalSource, {
+      offline: options.offline === true,
+    });
+    assertOfflineSourceSupported('openspec', openSpecSource, options.offline === true, lang);
+    codegraphSource = resolveDependencySource('codegraph', resolvedExternalSource, {
+      offline: options.offline === true,
+    });
+    assertOfflineSourceSupported('codegraph', codegraphSource, options.offline === true, lang);
+  }
   const includesProjectScope = options.targetScopes
     ? options.targetScopes.includes('project')
     : options.scope !== 'global';
@@ -1201,9 +1246,13 @@ async function updateSingleProject(
   let npmReason: string | undefined = options.npmSkipReason;
   let npmCommand: string | null = null;
   const skipPackageSelfUpdate = options.skipPackageSelfUpdate ?? options.skipNpm === true;
+  const offlineSkipsSelfUpdate = options.offline === true && !skipPackageSelfUpdate;
   const skipRepeatedGlobalNpm =
     !skipPackageSelfUpdate && packageScope === 'global' && options.skipGlobalNpmUpdate === true;
-  if (skipRepeatedGlobalNpm) {
+  if (offlineSkipsSelfUpdate) {
+    npmReason = 'self-update disabled in offline mode';
+    log(`  ${t(lang, 'updatingNpmPackage')}: ${t(lang, 'offlineSkipSelfUpdate')}`);
+  } else if (skipRepeatedGlobalNpm) {
     npmReason = 'global scope self-update already attempted';
     log(`  ${t(lang, 'updatingNpmPackage')}: skipped (global scope already attempted)`);
   } else if (!skipPackageSelfUpdate) {
@@ -1692,6 +1741,8 @@ async function updateSingleProject(
         mirrorOpenCodePlatformIds,
         artifactLayout,
         scope === 'project' ? assertClassicProjectMutationAllowed : undefined,
+        undefined,
+        openSpecSource ?? undefined,
       );
       if (status === 'failed') {
         openSpecStatus = 'failed';
@@ -1818,7 +1869,13 @@ async function updateSingleProject(
 
     if (shouldInstallCodegraph) {
       log(`\n  ${t(lang, 'installingCG')}`);
-      codegraphStatus = await installCodegraph(projectPath, primaryScope, true);
+      codegraphStatus = await installCodegraph(
+        projectPath,
+        primaryScope,
+        true,
+        false,
+        codegraphSource ?? undefined,
+      );
       log(`  CodeGraph: ${codegraphStatus}`);
     } else {
       log(`\n  CodeGraph: ${t(lang, 'cgSkippedByUser')}`);
@@ -2133,48 +2190,78 @@ export async function updateCommand(
   const log = options.json ? () => undefined : console.log;
   const lang = options.language ?? 'en';
 
-  assertProjectScopeOptions(options);
-  if (options.platform && options.allProjects) {
-    throw new Error('--platform cannot be combined with --all-projects');
-  }
-  const registryProjects = await listProjectRegistryEntries({ strict: true });
-
-  log(`\n  ${t(lang, 'updateTitle')}`);
-  if (!options.json) {
-    await printVersionInfo(log);
-  }
-  log('');
-
-  const scopeMode = await resolveProjectScopeMode('update', options, registryProjects.length);
-  options = resolveSelfUpdateOptions(
-    options,
-    options.currentProject === true || scopeMode === 'current-project',
-  );
-  if (scopeMode === 'all-projects') {
-    return updateAllIndexedProjects(registryProjects, options, log);
+  if (options.offline && !options.source) {
+    throw new Error(t(lang, 'offlineRequiresSource'));
   }
 
-  const result = await updateSingleProject(projectPath, options, log);
-  if (result.skills.targets.length === 0) {
+  // An offline bundle is unpacked into a temp dir whose lifetime must span all
+  // installer calls (they read the source path through exec); it is cleaned up
+  // at the end of updateCommand, after the installers have finished.
+  let resolvedExternalSource: ResolvedExternalSource | null = null;
+  let offlineTempDir: string | null = null;
+  if (options.source) {
+    try {
+      let root = options.source;
+      if (classifySource(options.source) === 'offline-package') {
+        offlineTempDir = mkdtempSync(path.join(os.tmpdir(), 'comet-offline-install-'));
+        root = (await extractOfflineBundle(options.source, offlineTempDir)).root;
+      }
+      resolvedExternalSource = await resolveExternalSource(root, {
+        strict: options.offline === true,
+      });
+    } catch (error) {
+      if (offlineTempDir) rmSync(offlineTempDir, { recursive: true, force: true });
+      throw error;
+    }
+  }
+
+  try {
+    assertProjectScopeOptions(options);
+    if (options.platform && options.allProjects) {
+      throw new Error('--platform cannot be combined with --all-projects');
+    }
+    const registryProjects = await listProjectRegistryEntries({ strict: true });
+
+    log(`\n  ${t(lang, 'updateTitle')}`);
+    if (!options.json) {
+      await printVersionInfo(log);
+    }
+    log('');
+
+    const scopeMode = await resolveProjectScopeMode('update', options, registryProjects.length);
+    options = resolveSelfUpdateOptions(
+      options,
+      options.currentProject === true || scopeMode === 'current-project',
+    );
+    options = { ...options, resolvedExternalSource };
+    if (scopeMode === 'all-projects') {
+      return await updateAllIndexedProjects(registryProjects, options, log);
+    }
+
+    const result = await updateSingleProject(projectPath, options, log);
+    if (result.skills.targets.length === 0) {
+      if (options.json) {
+        console.log(JSON.stringify(currentProjectJson(result), null, 2));
+        return { status: hasUpdateFailures(result) ? 'incomplete' : 'complete' };
+      }
+      log(`\n  ${t(lang, 'noInstallsFound')}\n`);
+      return { status: hasUpdateFailures(result) ? 'incomplete' : 'complete' };
+    }
+
+    if (!hasUpdateFailures(result)) {
+      await upsertUpdatedProjectTargets(result.projectPath, result);
+    }
+
     if (options.json) {
       console.log(JSON.stringify(currentProjectJson(result), null, 2));
       return { status: hasUpdateFailures(result) ? 'incomplete' : 'complete' };
     }
-    log(`\n  ${t(lang, 'noInstallsFound')}\n`);
+
+    logSingleProjectSummary(result, options, log);
     return { status: hasUpdateFailures(result) ? 'incomplete' : 'complete' };
+  } finally {
+    if (offlineTempDir) rmSync(offlineTempDir, { recursive: true, force: true });
   }
-
-  if (!hasUpdateFailures(result)) {
-    await upsertUpdatedProjectTargets(result.projectPath, result);
-  }
-
-  if (options.json) {
-    console.log(JSON.stringify(currentProjectJson(result), null, 2));
-    return { status: hasUpdateFailures(result) ? 'incomplete' : 'complete' };
-  }
-
-  logSingleProjectSummary(result, options, log);
-  return { status: hasUpdateFailures(result) ? 'incomplete' : 'complete' };
 }
 
 export {

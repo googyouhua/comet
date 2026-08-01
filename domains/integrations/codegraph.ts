@@ -5,6 +5,7 @@ import { isCommandAvailable, getNpmExecutable } from './openspec.js';
 import { printCommandErrorDetails } from '../../platform/process/command-error.js';
 
 import type { InstallScope } from '../../platform/install/types.js';
+import type { ExternalSourceValue } from '../external-source/types.js';
 
 type CodegraphIndexStatus =
   | 'cli_missing'
@@ -202,10 +203,18 @@ function repairCodegraphIndex(
   });
 }
 
+function buildCodegraphInstallArgs(source?: ExternalSourceValue): string[] {
+  if (source?.kind === 'local') return ['install', '-g', source.path];
+  const args = ['install', '-g', '@colbymchenry/codegraph'];
+  if (source?.kind === 'npm-registry') args.push('--registry', source.registryUrl);
+  return args;
+}
+
 async function ensureCodegraphCli(
   projectPath: string,
   shouldInstall = true,
   quiet = false,
+  source?: ExternalSourceValue,
 ): Promise<string | null> {
   const existingCommand = resolveCodegraphCommand();
   if (existingCommand) return existingCommand;
@@ -213,7 +222,7 @@ async function ensureCodegraphCli(
 
   if (!quiet) console.log('    Installing CodeGraph CLI...');
   try {
-    execFileSync(getNpmExecutable(), ['install', '-g', '@colbymchenry/codegraph'], {
+    execFileSync(getNpmExecutable(), buildCodegraphInstallArgs(source), {
       cwd: projectPath,
       stdio: quiet ? ['ignore', 'ignore', 'inherit'] : 'inherit',
       timeout: 180_000,
@@ -232,13 +241,14 @@ async function installCodegraph(
   scope: InstallScope,
   shouldInstallCli = true,
   quiet = false,
+  source?: ExternalSourceValue,
 ): Promise<'installed' | 'failed' | 'skipped'> {
   if (hasCodegraphProjectIndex(projectPath)) {
     if (!quiet) console.log('    CodeGraph: existing .codegraph index detected');
     return 'skipped';
   }
 
-  const codegraphCommand = await ensureCodegraphCli(projectPath, shouldInstallCli, quiet);
+  const codegraphCommand = await ensureCodegraphCli(projectPath, shouldInstallCli, quiet, source);
   if (!codegraphCommand) {
     if (!shouldInstallCli) {
       if (!quiet) console.log('    CodeGraph CLI not installed, skipping setup');
@@ -318,6 +328,7 @@ async function initializeCodegraphProject(
 }
 
 export {
+  ensureCodegraphCli,
   installCodegraph,
   initializeCodegraphProject,
   hasCodegraphProjectIndex,
