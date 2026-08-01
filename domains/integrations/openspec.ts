@@ -11,6 +11,7 @@ import {
   inspectProtectedProjectPath,
 } from '../workflow-contract/protected-project-path.js';
 
+import type { ExternalSourceValue } from '../external-source/types.js';
 import type { InstallScope } from '../../platform/install/types.js';
 
 const VALID_TOOL_IDS = new Set(PLATFORMS.map((p) => p.openspecToolId));
@@ -434,9 +435,21 @@ function getOpenSpecVersion(): string | null {
   }
 }
 
+function buildOpenSpecInstallArgs(source?: ExternalSourceValue): string[] {
+  if (source?.kind === 'local') {
+    return ['install', '-g', source.path];
+  }
+  const args = ['install', '-g', '@fission-ai/openspec@latest'];
+  if (source?.kind === 'npm-registry') {
+    args.push('--registry', source.registryUrl);
+  }
+  return args;
+}
+
 async function ensureOpenSpecCli(
   projectPath: string,
   shouldInstall = true,
+  source?: ExternalSourceValue,
 ): Promise<'ready' | 'missing' | 'incompatible' | 'failed'> {
   const alreadyInstalled = isCommandAvailable('openspec');
   if (!shouldInstall) {
@@ -453,7 +466,7 @@ async function ensureOpenSpecCli(
   try {
     // OpenSpec is invoked as a PATH command below; keep the CLI install global
     // regardless of Comet's project/global skill installation scope.
-    const npmArgs = ['install', '-g', '@fission-ai/openspec@latest'];
+    const npmArgs = buildOpenSpecInstallArgs(source);
     execFileSync(getNpmExecutable(), npmArgs, {
       cwd: os.homedir() || projectPath,
       stdio: 'inherit',
@@ -611,6 +624,7 @@ async function installOpenSpec(
   artifactLayout: 'legacy' | 'docs' = 'legacy',
   projectMutationGuard?: ProjectMutationGuard,
   failureObserver?: OpenSpecFailureObserver,
+  source?: ExternalSourceValue,
 ): Promise<'installed' | 'failed' | 'skipped'> {
   if (scope === 'project') {
     try {
@@ -620,7 +634,7 @@ async function installOpenSpec(
       throw error;
     }
   }
-  const cliStatus = await ensureOpenSpecCli(projectPath, shouldInstallCli);
+  const cliStatus = await ensureOpenSpecCli(projectPath, shouldInstallCli, source);
   if (cliStatus === 'failed' || cliStatus === 'incompatible') {
     return 'failed';
   }
@@ -730,6 +744,7 @@ export {
   getOpenSpecVersion,
   buildOpenSpecInitInvocation,
   getNpmExecutable,
+  ensureOpenSpecCli,
   migrateOpenCodeOpenSpecPaths,
   migrateZCodeOpenSpecPaths,
   mirrorOpenCodeCompatibleOpenSpecPaths,
