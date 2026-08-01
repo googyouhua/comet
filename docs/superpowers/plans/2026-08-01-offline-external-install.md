@@ -2,6 +2,7 @@
 change: offline-install-external-deps
 design-doc: docs/superpowers/specs/2026-08-01-offline-external-install-design.md
 base-ref: ea9eefec8f6e49c0ff4e890690d510a8241f6d0d
+archived-with: 2026-08-01-offline-install-external-deps
 ---
 
 # 离线安装外部依赖 Implementation Plan
