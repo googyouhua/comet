@@ -2113,7 +2113,7 @@ const cgGlobalStatus = options.codegraph === 'init'
   : await installCodegraph(projectPath, scope, true, options.json === true, codegraphSource ?? undefined);
 ```
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `test/app/init-offline.test.ts` 增加用例（mock integration 模块，断言透传）：
 
@@ -2176,12 +2176,12 @@ describe('init offline flow', () => {
 
 > 提示：`initCommand` 内部依赖 `@inquirer/prompts`、`detectPlatforms` 等，mock 层面可能仍需隔离平台检测与交互。实现时若发现 `--yes` 仍触发 prompts，可继续 stub `detectPlatforms` 与相关模块；测试目的只有一个——断言 source 被透传，不被交互细节阻塞。
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/app/init-offline.test.ts`
 Expected: FAIL，来源未解析或未透传
 
-- [ ] **Step 3: 实现**（按上面「流程」与「透传」代码接入）
+- [x] **Step 3: 实现**（按上面「流程」与「透传」代码接入）
 
 在 `init.ts` 顶部新增 import：
 
@@ -2194,12 +2194,12 @@ import type { ResolvedExternalSource } from '../../domains/external-source/types
 
 > 说明：`init.ts` 已 import `path` 与 `os`；`mkdtempSync`/`rmSync` 可从 `fs` 直接导入（或复用 `os.tmpdir()` 拼接）。
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/app/init-offline.test.ts test/app/init.test.ts test/app/init-e2e.test.ts`
 Expected: 全部 PASS（含既有 init 回归，确保默认公网行为不变）
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/commands/init.ts test/app/init-offline.test.ts
