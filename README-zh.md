@@ -170,13 +170,22 @@ comet bundle offline ./mirror --components openspec --components superpowers
 ```text
 Usage: comet bundle offline [options] <out-dir>
 
-Package OpenSpec, Superpowers, and CodeGraph offline install resources
+Package Comet, OpenSpec, Superpowers, and CodeGraph offline install resources
 
 Options:
   --components <name>  Component to include (default: [])
   --json               Output as JSON
   -h, --help           display help for command
 ```
+
+### CI 打包与发布
+
+仓库提供 GitHub Actions 工作流（`.github/workflows/offline-bundle.yml`），构建通过后自动打包「Comet 本体 + 全部外部依赖」离线包，并按触发方式发布：
+
+- **手动触发**：Actions 页面选择 `Offline bundle & release` → `Run workflow`。勾选 `publish` 会把离线包上传到 `v<version>` 的 GitHub Release；不勾选只上传 workflow artifact
+- **打 tag 触发**：推送 `v*` tag（如 `v0.4.0-beta.12`）会自动构建、打包并发布到该 tag 的 Release
+
+发布资产含 `comet-offline-<version>.tar.gz`（内含 `comet/`、`openspec/`、`superpowers/`、`codegraph/` 组件目录与 `manifest.json`）。从 Release 下载离线包后即可在离线环境用 `comet init --offline --source <离线包>` 冷启动安装。
 
 ### 离线安装
 
