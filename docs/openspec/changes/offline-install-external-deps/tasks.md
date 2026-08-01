@@ -18,7 +18,7 @@
 - [x] 3.1 新增 `comet bundle offline <out-dir>` 命令：打包 OpenSpec/Superpowers/CodeGraph 离线资源（npm pack tarball + 仓库快照）
 - [x] 3.2 生成 `manifest.json`：包版本、组件清单、来源与校验信息、打包时间
 - [x] 3.3 支持 `--components` 选择打包哪些组件
-- [ ] 3.4 离线安装侧：解包离线包到临时目录并按其清单安装各依赖
+- [x] 3.4 离线安装侧：解包离线包到临时目录并按其清单安装各依赖
 
 ## 4. 诊断与文档
 
