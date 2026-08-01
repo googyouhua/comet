@@ -202,7 +202,10 @@ The repo ships a GitHub Actions workflow (`.github/workflows/offline-bundle.yml`
 - **Manual trigger**: on the Actions tab, run `Offline bundle & release`. Check `publish` to upload the bundle to the `v<version>` GitHub Release; leave it unchecked to upload only a workflow artifact
 - **Tag trigger**: pushing a `v*` tag (e.g. `v0.4.0-beta.12`) automatically builds, packages, and publishes to that tag's Release
 
-Release assets include `comet-offline-<version>.tar.gz` (containing `comet/`, `openspec/`, `superpowers/`, `codegraph/` component directories and `manifest.json`). Download the offline package from the Release and cold-start install on an offline machine with `comet init --offline --source <offline-package>`.
+Release assets include `comet-offline-<version>.tar.gz` (containing `comet/`, `openspec/`, `superpowers/`, `codegraph/` component directories and `manifest.json`). To cold-start on a fully offline machine (no Comet CLI):
+
+1. Extract the offline package and install the Comet CLI from its bundled tarball: `npm install -g <extract-dir>/comet/rpamis-comet-<version>.tgz`
+2. Then install external dependencies from the package: `comet init --offline --source <offline-package-path>`
 
 ### Offline install
 

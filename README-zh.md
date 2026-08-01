@@ -185,7 +185,10 @@ Options:
 - **手动触发**：Actions 页面选择 `Offline bundle & release` → `Run workflow`。勾选 `publish` 会把离线包上传到 `v<version>` 的 GitHub Release；不勾选只上传 workflow artifact
 - **打 tag 触发**：推送 `v*` tag（如 `v0.4.0-beta.12`）会自动构建、打包并发布到该 tag 的 Release
 
-发布资产含 `comet-offline-<version>.tar.gz`（内含 `comet/`、`openspec/`、`superpowers/`、`codegraph/` 组件目录与 `manifest.json`）。从 Release 下载离线包后即可在离线环境用 `comet init --offline --source <离线包>` 冷启动安装。
+发布资产含 `comet-offline-<version>.tar.gz`（内含 `comet/`、`openspec/`、`superpowers/`、`codegraph/` 组件目录与 `manifest.json`）。在完全离线（无 Comet CLI）的环境冷启动安装：
+
+1. 解压离线包，用其中的 Comet 本体 tarball 安装 CLI：`npm install -g <解压目录>/comet/rpamis-comet-<version>.tgz`
+2. 再用离线包作为来源完成外部依赖安装：`comet init --offline --source <离线包路径>`
 
 ### 离线安装
 
