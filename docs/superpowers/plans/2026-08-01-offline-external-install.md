@@ -2223,23 +2223,23 @@ git commit -m "feat(init): resolve and dispatch offline external sources"
 - `updateSingleProject` 中两处 `installOpenSpec(...)`（约 line 1687 与 openSpec 循环内）追加 `source` 参数；`installCodegraph(projectPath, primaryScope, true)`（line 1821）追加 `codegraphSource ?? undefined`。
 - 注意 `updateSingleProject` 是纯函数式流程（`updateAllIndexedProjects` 会多次调用），来源解析结果应以参数或闭包传入；最小改动：把 `source`/`offline` 放进 `UpdateOptions`，在 `updateSingleProject` 内读取并解析（解析结果带缓存或仅当 `options.source` 存在时执行）。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `test/app/update.test.ts` 增量 describe（mock integration 断言透传，方式同 Task 12；`updateSingleProject` 需要真实项目结构，测试中构造带 `openspec/` 与 `codegraph/` 子目录的镜像根，断言 `installOpenSpec` 收到 `{ kind: 'local', path: ... }`）。
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/app/update.test.ts`
 Expected: 新用例 FAIL
 
-- [ ] **Step 3: 实现**（按要点接入，`update.ts` 顶部新增与 init.ts 相同的 import）
+- [x] **Step 3: 实现**（按要点接入，`update.ts` 顶部新增与 init.ts 相同的 import）
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/app/update.test.ts`
 Expected: 全部 PASS（含既有 update 回归）
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/commands/update.ts test/app/update.test.ts
