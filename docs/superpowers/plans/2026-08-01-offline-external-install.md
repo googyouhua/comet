@@ -1499,7 +1499,7 @@ git commit -m "feat(external-source): add doctor offline source diagnostics"
   - `npm-registry`：`['install', '-g', '@fission-ai/openspec@latest', '--registry', registryUrl]`
   - `local`：`['install', '-g', path]`（tarball 或目录）
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `test/domains/integrations/openspec.test.ts` 新增 describe：
 
@@ -1542,12 +1542,12 @@ describe('ensureOpenSpecCli offline sources', () => {
 
 > 注意：`ensureOpenSpecCli` 先走 `isCommandAvailable('openspec')`（内部一次 `which`/`where`），再 `getOpenSpecVersion`（一次 `--version`），最后执行 npm install。mock 顺序须与实现一致；若实现调整为不检查已安装直接安装，测试断言随之对齐。若 `openspec` 已在 PATH，npm 安装分支不会执行——测试里让 `which` 抛错（首次 `mockReturnValueOnce` 改为 `mockImplementationOnce(() => { throw ... })`）以强制走安装分支。
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/domains/integrations/openspec.test.ts`
 Expected: 新用例 FAIL，`ensureOpenSpecCli` 不接受 source 参数
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 修改 `ensureOpenSpecCli`（保留默认公网行为）：
 
@@ -1603,12 +1603,12 @@ async function installOpenSpec(
 
 在文件顶部引入类型：`import type { ExternalSourceValue } from '../external-source/types.js';`
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/domains/integrations/openspec.test.ts`
 Expected: 全部 PASS（含既有用例，确保默认公网命令不变）
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add domains/integrations/openspec.ts test/domains/integrations/openspec.test.ts

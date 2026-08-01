@@ -8,7 +8,7 @@
 ## 2. 各外部依赖离线安装
 
 - [x] 2.1 镜像根目录/清单的 `sources.yaml` 解析与子目录结构推断
-- [ ] 2.2 `ensureOpenSpecCli`：支持 npm registry 来源（追加 `--registry`）与本地 tarball/目录来源（`npm install -g <path>.tgz`）
+- [x] 2.2 `ensureOpenSpecCli`：支持 npm registry 来源（追加 `--registry`）与本地 tarball/目录来源（`npm install -g <path>.tgz`）
 - [ ] 2.3 `buildSuperpowersInstallCommand` 系列：git 镜像来源传镜像 URL；本地目录来源优先 `file://`，不支持则回退直接复制 skills 内容
 - [ ] 2.4 `ensureCodegraphCli`：支持 npm registry 来源与本地 tarball/目录来源
 - [ ] 2.5 未配置来源时保持既有公网命令不变；`--offline` 下未声明来源的依赖报错
