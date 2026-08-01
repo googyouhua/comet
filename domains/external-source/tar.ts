@@ -86,8 +86,9 @@ export function createTarGz(entries: TarEntry[]): Buffer {
   return gzipSync(Buffer.concat(tarBlocks(entries)));
 }
 
-export async function createTarGzFromDir(dir: string): Promise<Buffer> {
+export async function createTarGzFromDir(dir: string, relativePrefix?: string): Promise<Buffer> {
   const entries: TarEntry[] = [];
+  const prefix = relativePrefix ? `${relativePrefix}/` : '';
   const walk = async (relative: string): Promise<void> => {
     const abs = path.join(dir, relative);
     const dirents = await fs.promises.readdir(abs, { withFileTypes: true });
@@ -95,11 +96,11 @@ export async function createTarGzFromDir(dir: string): Promise<Buffer> {
       const entryRelative = relative ? `${relative}/${dirent.name}` : dirent.name;
       const entryAbs = path.join(abs, dirent.name);
       if (dirent.isDirectory()) {
-        entries.push({ path: entryRelative, type: 'directory' });
+        entries.push({ path: `${prefix}${entryRelative}`, type: 'directory' });
         await walk(entryRelative);
       } else if (dirent.isFile()) {
         entries.push({
-          path: entryRelative,
+          path: `${prefix}${entryRelative}`,
           type: 'file',
           data: await fs.promises.readFile(entryAbs),
         });

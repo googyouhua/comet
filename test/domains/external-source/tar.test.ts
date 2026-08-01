@@ -3,6 +3,35 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { gzipSync } from 'zlib';
+
+function rawHeader(opts: { name: string; type: string; linkname?: string }): Buffer {
+  const h = Buffer.alloc(512);
+  h.write(opts.name, 0, 100, 'utf8');
+  h.write('0000644', 100, 7, 'ascii');
+  h.write('0000000', 108, 7, 'ascii');
+  h.write('0000000', 116, 7, 'ascii');
+  h.write('00000000000', 124, 11, 'ascii');
+  h.write('00000000000', 136, 11, 'ascii');
+  h.write(opts.type, 156, 1, 'ascii');
+  if (opts.linkname) h.write(opts.linkname, 157, 100, 'utf8');
+  h.write('ustar\0\0', 257, 8, 'utf8');
+  h.write('root', 265, 31, 'utf8');
+  h.write('root', 297, 31, 'utf8');
+  h.fill(0x20, 148, 156);
+  let sum = 0;
+  for (let i = 0; i < 512; i++) sum += h[i];
+  h.write(sum.toString(8).padStart(6, '0'), 148, 6, 'ascii');
+  h[154] = 0;
+  h[155] = 0x20;
+  return h;
+}
+
+function minimalTarGz(entries: Array<{ name: string; type: string; linkname?: string }>): Buffer {
+  const blocks = entries.map((e) => rawHeader(e));
+  blocks.push(Buffer.alloc(512), Buffer.alloc(512));
+  return gzipSync(Buffer.concat(blocks));
+}
 
 describe('tar', () => {
   let tmpDir: string;
@@ -76,5 +105,71 @@ describe('tar', () => {
     const { createTarGz, isTarGz } = await import('../../../domains/external-source/tar.js');
     expect(isTarGz(createTarGz([{ path: 'a', type: 'file', data: Buffer.from('1') }]))).toBe(true);
     expect(isTarGz(Buffer.from('plain text'))).toBe(false);
+  });
+
+  it('createTarGzFromDir prefixes entry paths when relativePrefix is given', async () => {
+    const { createTarGzFromDir, extractTarGz } =
+      await import('../../../domains/external-source/tar.js');
+    const src = path.join(tmpDir, 'src');
+    fs.mkdirSync(path.join(src, 'nested'), { recursive: true });
+    fs.writeFileSync(path.join(src, 'a.txt'), 'a');
+    fs.writeFileSync(path.join(src, 'nested', 'b.txt'), 'b');
+    const archive = await createTarGzFromDir(src, 'openspec');
+    const dest = path.join(tmpDir, 'out');
+    const written = await extractTarGz(archive, dest);
+    expect(written.sort()).toEqual(['openspec/a.txt', 'openspec/nested/b.txt']);
+    expect(fs.readFileSync(path.join(dest, 'openspec', 'a.txt'), 'utf8')).toBe('a');
+  });
+
+  it('createTarGzFromDir archives without a prefix by default', async () => {
+    const { createTarGzFromDir, extractTarGz } =
+      await import('../../../domains/external-source/tar.js');
+    const src = path.join(tmpDir, 'src');
+    fs.mkdirSync(src, { recursive: true });
+    fs.writeFileSync(path.join(src, 'a.txt'), 'a');
+    const archive = await createTarGzFromDir(src);
+    const dest = path.join(tmpDir, 'out');
+    const written = await extractTarGz(archive, dest);
+    expect(written).toEqual(['a.txt']);
+    expect(fs.readFileSync(path.join(dest, 'a.txt'), 'utf8')).toBe('a');
+  });
+
+  it('rejects symlink entries and writes nothing', async () => {
+    const { extractTarGz } = await import('../../../domains/external-source/tar.js');
+    const archive = minimalTarGz([{ name: 'evil-link', type: '2', linkname: '../../etc/passwd' }]);
+    const dest = path.join(tmpDir, 'out');
+    await expect(extractTarGz(archive, dest)).rejects.toThrow('Unsupported tar entry type "2"');
+    expect(fs.lstatSync(path.join(dest, 'evil-link'), { throwIfNoEntry: false })).toBeUndefined();
+  });
+
+  it('rejects hardlink entries and writes nothing', async () => {
+    const { extractTarGz } = await import('../../../domains/external-source/tar.js');
+    const archive = minimalTarGz([{ name: 'evil-hard', type: '1', linkname: 'target.txt' }]);
+    const dest = path.join(tmpDir, 'out');
+    await expect(extractTarGz(archive, dest)).rejects.toThrow('Unsupported tar entry type "1"');
+    expect(fs.lstatSync(path.join(dest, 'evil-hard'), { throwIfNoEntry: false })).toBeUndefined();
+  });
+
+  it('rejects absolute path entries', async () => {
+    const { createTarGz, extractTarGz } = await import('../../../domains/external-source/tar.js');
+    const archive = createTarGz([{ path: '/etc/passwd', type: 'file', data: Buffer.from('x') }]);
+    await expect(extractTarGz(archive, path.join(tmpDir, 'out'))).rejects.toThrow(
+      'Refusing to extract tar entry outside the destination',
+    );
+  });
+
+  it('round-trips GNU L long-name entries and is readable by system tar', async () => {
+    const { createTarGz, extractTarGz } = await import('../../../domains/external-source/tar.js');
+    const longPath = `superpowers/skills/${'a'.repeat(110)}/SKILL.md`;
+    expect(longPath.length).toBeGreaterThan(100);
+    const archive = createTarGz([{ path: longPath, type: 'file', data: Buffer.from('hi') }]);
+    const dest = path.join(tmpDir, 'out');
+    const written = await extractTarGz(archive, dest);
+    expect(written).toEqual([longPath]);
+    expect(fs.readFileSync(path.join(dest, longPath), 'utf8')).toBe('hi');
+    const archivePath = path.join(tmpDir, 'bundle.tar.gz');
+    fs.writeFileSync(archivePath, archive);
+    execFileSync('tar', ['-xzf', archivePath, '-C', tmpDir], { shell: false });
+    expect(fs.readFileSync(path.join(tmpDir, longPath), 'utf8')).toBe('hi');
   });
 });
