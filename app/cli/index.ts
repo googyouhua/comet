@@ -633,7 +633,7 @@ bundle
 
 bundle
   .command('offline <out-dir>')
-  .description('Package OpenSpec, Superpowers, and CodeGraph offline install resources')
+  .description('Package Comet, OpenSpec, Superpowers, and CodeGraph offline install resources')
   .option('--components <name>', 'Component to include', collect, [])
   .option('--json', 'Output as JSON')
   .action(async (outDir, options) => {

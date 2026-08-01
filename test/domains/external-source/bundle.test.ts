@@ -199,4 +199,82 @@ describe('external-source bundle', () => {
       message: expect.stringMatching(/missing component directory "superpowers"/u),
     });
   });
+
+  it('includes the comet component when --components comet is requested', async () => {
+    const { createOfflineBundle, extractOfflineBundle } =
+      await import('../../../domains/external-source/bundle.js');
+    mockedExecFileSync.mockImplementation((command, args) => {
+      if (command === 'npm' && Array.isArray(args) && args[0] === 'pack') {
+        const spec = args[1] as string;
+        const dest = args[args.indexOf('--pack-destination') + 1] as string;
+        fs.mkdirSync(dest, { recursive: true });
+        const isLocalRoot = !spec.startsWith('@') && !spec.includes('://');
+        const fileName = isLocalRoot
+          ? 'rpamis-comet-0.4.0-beta.11.tgz'
+          : spec.includes('openspec')
+            ? 'openspec-1.5.0.tgz'
+            : 'codegraph-2.0.0.tgz';
+        fs.writeFileSync(path.join(dest, fileName), 'opaque');
+        return Buffer.from(fileName);
+      }
+      return Buffer.from('');
+    });
+    const result = await createOfflineBundle(path.join(tmpDir, 'out-comet'), {
+      components: ['comet'],
+      version: '0.4.0-beta.11',
+    });
+    expect(result.manifest.components).toEqual(['comet']);
+    expect(result.manifest.sources.comet).toBe('@rpamis/comet');
+    const extracted = await extractOfflineBundle(result.path, path.join(tmpDir, 'extracted-comet'));
+    expect(
+      fs.readFileSync(path.join(extracted.root, 'comet', 'rpamis-comet-0.4.0-beta.11.tgz'), 'utf8'),
+    ).toBe('opaque');
+  });
+
+  it('includes all four components by default when --components is omitted', async () => {
+    const { createOfflineBundle } = await import('../../../domains/external-source/bundle.js');
+    mockedExecFileSync.mockImplementation((command, args) => {
+      if (command === 'npm' && Array.isArray(args) && args[0] === 'pack') {
+        const spec = args[1] as string;
+        const dest = args[args.indexOf('--pack-destination') + 1] as string;
+        fs.mkdirSync(dest, { recursive: true });
+        const isLocalRoot = !spec.startsWith('@') && !spec.includes('://');
+        const fileName = isLocalRoot
+          ? 'rpamis-comet-0.4.0-beta.11.tgz'
+          : spec.includes('openspec')
+            ? 'openspec-1.5.0.tgz'
+            : 'codegraph-2.0.0.tgz';
+        fs.writeFileSync(path.join(dest, fileName), 'opaque');
+        return Buffer.from(fileName);
+      }
+      if (command === 'git' && args[0] === 'clone') {
+        const clonePath = args[args.length - 1] as string;
+        fs.mkdirSync(path.join(clonePath, '.claude', 'skills', 'test-driven-development'), {
+          recursive: true,
+        });
+        fs.writeFileSync(
+          path.join(clonePath, '.claude', 'skills', 'test-driven-development', 'SKILL.md'),
+          '# TDD\n',
+        );
+        return Buffer.from('fake-clone');
+      }
+      return Buffer.from('');
+    });
+    const result = await createOfflineBundle(path.join(tmpDir, 'out-default'), {
+      version: '0.4.0-beta.11',
+    });
+    expect(result.manifest.components).toEqual(['comet', 'openspec', 'superpowers', 'codegraph']);
+  });
+
+  it('rejects an unknown component and lists valid names including comet', async () => {
+    const { createOfflineBundle } = await import('../../../domains/external-source/bundle.js');
+    await expect(
+      createOfflineBundle(path.join(tmpDir, 'out-bogus'), {
+        components: ['bogus' as never],
+        version: '0.4.0-beta.11',
+      }),
+    ).rejects.toThrow(
+      /Unknown offline component\(s\): bogus\. Valid components: comet, openspec, superpowers, codegraph/u,
+    );
+  });
 });

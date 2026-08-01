@@ -19,7 +19,9 @@ export async function bundleOfflineCommand(
     (name) => !(OFFLINE_COMPONENTS as readonly string[]).includes(name),
   );
   if (unknown.length > 0) {
-    throw new Error(`Unknown offline component(s): ${unknown.join(', ')}`);
+    throw new Error(
+      `Unknown offline component(s): ${unknown.join(', ')}. Valid components: ${OFFLINE_COMPONENTS.join(', ')}`,
+    );
   }
   const components = options.components?.length
     ? (options.components as (typeof OFFLINE_COMPONENTS)[number][])

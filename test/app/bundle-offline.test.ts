@@ -43,10 +43,10 @@ describe('bundle offline command', () => {
     );
   });
 
-  it('rejects unknown components', async () => {
+  it('rejects unknown components and lists valid names including comet', async () => {
     const { bundleOfflineCommand } = await import('../../app/commands/bundle-offline.js');
     await expect(bundleOfflineCommand(tmpDir, { components: ['bogus'] })).rejects.toThrow(
-      /unknown component|bogus/i,
+      /Unknown offline component\(s\): bogus\. Valid components: comet, openspec, superpowers, codegraph/u,
     );
   });
 });

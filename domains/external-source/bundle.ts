@@ -3,11 +3,12 @@ import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { getCurrentVersion } from '../../platform/version/version.js';
 import { createTarGzFromDir, extractTarGz, isTarGz } from './tar.js';
 import { ExternalSourceError } from './types.js';
 
-export const OFFLINE_COMPONENTS = ['openspec', 'superpowers', 'codegraph'] as const;
+export const OFFLINE_COMPONENTS = ['comet', 'openspec', 'superpowers', 'codegraph'] as const;
 export type OfflineComponent = (typeof OFFLINE_COMPONENTS)[number];
 
 export type OfflineManifest = {
@@ -22,9 +23,27 @@ export type OfflineManifest = {
 const OPEN_SPEC_PACKAGE = '@fission-ai/openspec@latest';
 const CODEGRAPH_PACKAGE = '@colbymchenry/codegraph@latest';
 const SUPERPOWERS_REPO = 'https://github.com/obra/superpowers.git';
+const PACKAGE_NAME = '@rpamis/comet';
 
 function getNpmExecutable(): string {
   return process.platform === 'win32' ? 'npm.cmd' : 'npm';
+}
+
+function getProjectRoot(): string {
+  let current = path.dirname(fileURLToPath(import.meta.url));
+  for (;;) {
+    const candidate = path.join(current, 'package.json');
+    if (fs.existsSync(candidate)) {
+      const pkg = JSON.parse(fs.readFileSync(candidate, 'utf8')) as { name?: string };
+      if (pkg.name === PACKAGE_NAME) return current;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  throw new ExternalSourceError(
+    'Unable to locate the Comet package root (no "@rpamis/comet" package.json found)',
+  );
 }
 
 export function buildOfflineManifest(options: {
@@ -82,9 +101,16 @@ function computeChecksums(root: string): Record<string, string> {
   return checksums;
 }
 
-async function stageNpmTarball(packageSpec: string, stagingDir: string): Promise<void> {
+async function stageNpmTarball(
+  packageSpec: string,
+  stagingDir: string,
+  ignoreScripts = false,
+): Promise<void> {
   fs.mkdirSync(stagingDir, { recursive: true });
-  execFileSync(getNpmExecutable(), ['pack', packageSpec, '--pack-destination', stagingDir], {
+  const args = ['pack', packageSpec];
+  if (ignoreScripts) args.push('--ignore-scripts');
+  args.push('--pack-destination', stagingDir);
+  execFileSync(getNpmExecutable(), args, {
     cwd: os.tmpdir(),
     stdio: 'inherit',
     timeout: 300_000,
@@ -133,12 +159,20 @@ export async function createOfflineBundle(
   const sources: Partial<Record<OfflineComponent, string>> = {};
   try {
     for (const component of components) {
+      if (!(OFFLINE_COMPONENTS as readonly string[]).includes(component)) {
+        throw new ExternalSourceError(
+          `Unknown offline component(s): ${component}. Valid components: ${OFFLINE_COMPONENTS.join(', ')}`,
+        );
+      }
       if (component === 'openspec') {
         await stageNpmTarball(OPEN_SPEC_PACKAGE, path.join(staging, 'openspec'));
         sources.openspec = OPEN_SPEC_PACKAGE;
       } else if (component === 'codegraph') {
         await stageNpmTarball(CODEGRAPH_PACKAGE, path.join(staging, 'codegraph'));
         sources.codegraph = CODEGRAPH_PACKAGE;
+      } else if (component === 'comet') {
+        await stageNpmTarball(getProjectRoot(), path.join(staging, 'comet'), true);
+        sources.comet = '@rpamis/comet';
       } else {
         sources.superpowers = await stageSuperpowers(path.join(staging, 'superpowers'));
       }
