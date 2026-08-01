@@ -2517,20 +2517,20 @@ git commit -m "feat(doctor): diagnose offline external dependency sources"
 
 **顺序要求（AGENTS.md）：** 先完成并提交 `README-zh.md`，再写 `README.md`（避免两条文案在 Skill 同步时未对齐）。
 
-- [ ] **Step 1: 写 README-zh.md**
+- [x] **Step 1: 写 README-zh.md**
 
 在 `README-zh.md` 合适位置新增「离线安装外部依赖」小节（引用 `docs/openspec/changes/offline-install-external-deps/` 相关文档链接）。
 
-- [ ] **Step 2: 写 README.md**
+- [x] **Step 2: 写 README.md**
 
 把中文小节翻译为英文并放置到对应位置。
 
-- [ ] **Step 3: 验证 README 测试**
+- [x] **Step 3: 验证 README 测试**
 
 Run: `npx vitest run test/repository/readme.test.ts`
 Expected: PASS（若该测试断言 README 必须包含某关键词，需确保新增内容包含）
 
-- [ ] **Step 4: 全量相关测试与格式检查**
+- [x] **Step 4: 全量相关测试与格式检查**
 
 Run:
 ```bash
@@ -2539,7 +2539,7 @@ pnpm run lint:architecture
 ```
 Expected: 全部 PASS
 
-- [ ] **Step 5: Commit（中英文分开提交）**
+- [x] **Step 5: Commit（中英文分开提交）**
 
 ```bash
 git add README-zh.md
