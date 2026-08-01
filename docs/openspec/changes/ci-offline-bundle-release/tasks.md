@@ -11,5 +11,5 @@
 
 ## 3. 文档与验证
 
-- [ ] 3.1 验证：本地跑 `comet bundle offline ./out --components comet`，确认离线包含 `comet/` 组件目录、manifest 正确、`npm install -g <comet tarball>` 可安装
+- [x] 3.1 验证：本地跑 `comet bundle offline ./out --components comet`，确认离线包含 `comet/` 组件目录、manifest 正确、`npm install -g <comet tarball>` 可安装
 - [x] 3.2 README-zh.md / README.md 新增 CI 打包发布使用说明（先中文后英文）

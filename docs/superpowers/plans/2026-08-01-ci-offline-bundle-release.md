@@ -475,7 +475,7 @@ git commit -m "docs: add CI offline bundle and release usage (en)"
 - Consumes: Task 1/2/3 全部产出。
 - Produces: 本地端到端证据（comet 组件目录 + manifest + tarball 可安装）；版本 0.4.0-beta.12 的 changelog 与三处元数据对齐。
 
-- [ ] **Step 1: 本地端到端验证（tasks.md 3.1）**
+- [x] **Step 1: 本地端到端验证（tasks.md 3.1）**
 
 ```bash
 pnpm build
@@ -497,7 +497,7 @@ npm install --prefix /tmp/comet-install-test /tmp/offline-extract/comet/rpamis-c
 
 Expected: 输出 `0.4.0-beta.11`。
 
-- [ ] **Step 2: 全量测试与静态检查**
+- [x] **Step 2: 全量测试与静态检查**
 
 改动跨 `domains/`、`app/`、`.github/`、README、版本元数据（高风险），按仓库规范交付前跑全量：
 
@@ -510,7 +510,7 @@ pnpm test
 
 Expected: 全部通过；无运行时生成物变更（本 change 未改 Classic/Native/Entry runtime 源码，无需 `pnpm build:*runtime`，但 CI 的 `check:generated` 会兜底）。
 
-- [ ] **Step 3: 版本号与元数据同步（0.4.0-beta.12）**
+- [x] **Step 3: 版本号与元数据同步（0.4.0-beta.12）**
 
 master 与当前分支版本均为 0.4.0-beta.11，本 change 为用户可见能力（新组件 + 新 CI），按 AGENTS.md 版本号只大一个版本：
 
@@ -519,7 +519,7 @@ master 与当前分支版本均为 0.4.0-beta.11，本 change 为用户可见能
 - `assets/manifest.json`：`"version": "0.4.0-beta.12"`
 - `test/repository/release-metadata.test.ts:19`：期望值改为 `'0.4.0-beta.12'`
 
-- [ ] **Step 4: 写 CHANGELOG（英文，追加在顶部）**
+- [x] **Step 4: 写 CHANGELOG（英文，追加在顶部）**
 
 在 `CHANGELOG.md` 顶部（`# Changelog` 段落后）新增：
 
@@ -532,7 +532,7 @@ master 与当前分支版本均为 0.4.0-beta.11，本 change 为用户可见能
 - **CI offline bundle & release**: a new `Offline bundle & release` workflow builds the full offline bundle on `workflow_dispatch` (optional `publish` switch) or `v*` tag pushes, uploads the package as a workflow artifact, and publishes it to a GitHub Release when the tag or the `publish` switch is set.
 ```
 
-- [ ] **Step 5: 验证元数据与提交**
+- [x] **Step 5: 验证元数据与提交**
 
 Run: `npx vitest run test/repository/release-metadata.test.ts test/repository/ci-workflows.test.ts test/domains/external-source/bundle.test.ts test/app/bundle-offline.test.ts`
 Expected: 全部 PASS（版本三处对齐断言 + workflow pin 断言 + comet 组件回归）。
