@@ -1398,7 +1398,16 @@ async function repairDoctorState(
 }
 
 async function checkOfflineSource(source: string): Promise<CheckResult> {
-  const diagnostic = await diagnoseOfflineSource(source);
+  let diagnostic;
+  try {
+    diagnostic = await diagnoseOfflineSource(source);
+  } catch (error) {
+    return {
+      check: 'offline source',
+      status: 'fail',
+      message: error instanceof Error ? error.message : String(error),
+    };
+  }
   return {
     check: `offline source (${diagnostic.form})`,
     status: diagnostic.status === 'ok' ? 'pass' : diagnostic.status === 'warn' ? 'warn' : 'fail',

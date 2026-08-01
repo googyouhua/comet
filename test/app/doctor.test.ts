@@ -1667,4 +1667,31 @@ describe('doctor offline source', () => {
     expect(offlineCheck).toBeDefined();
     expect(offlineCheck?.status).toBe('fail');
   });
+
+  it('converts a thrown offline source diagnostic into a fail check result instead of rejecting', async () => {
+    const sourceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'comet-doctor-offline-'));
+    try {
+      await fs.mkdir(path.join(sourceDir, 'manifest.json'));
+      const { doctorCommand } = await import('../../app/commands/doctor.js');
+      const output: string[] = [];
+      const spy = vi.spyOn(console, 'log').mockImplementation((line) => output.push(String(line)));
+      try {
+        await doctorCommand('/tmp/project', {
+          json: true,
+          source: path.join(sourceDir, 'manifest.json'),
+        });
+      } finally {
+        spy.mockRestore();
+      }
+      const parsed = JSON.parse(output.join('\n')) as {
+        results: Array<{ check: string; status: string; message: string }>;
+      };
+      const offlineCheck = parsed.results.find((r) => r.check.includes('offline source'));
+      expect(offlineCheck).toBeDefined();
+      expect(offlineCheck?.status).toBe('fail');
+      expect(offlineCheck?.message).toMatch(/EISDIR|illegal operation|EPERM|EACCES/i);
+    } finally {
+      await fs.rm(sourceDir, { recursive: true, force: true });
+    }
+  });
 });
