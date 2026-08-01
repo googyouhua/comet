@@ -1294,7 +1294,7 @@ git commit -m "feat(external-source): create and extract offline bundles with ma
 - 离线包：文件存在、`isTarGz`、内含 `manifest.json` 且格式正确；`builtAt` 超过 30 天 → 提示过期
 - 任意形态缺失 → `status: 'error'`；部分来源缺失 → `status: 'error'`（完整性）；过期 → `status: 'warn'`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `test/domains/external-source/diagnose.test.ts`：
 
@@ -1338,12 +1338,12 @@ describe('external-source diagnose', () => {
 });
 ```
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/domains/external-source/diagnose.test.ts`
 Expected: FAIL，`diagnose.js` 不存在
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `domains/external-source/diagnose.ts`：
 
@@ -1452,12 +1452,12 @@ export async function diagnoseOfflineSource(source: string): Promise<OfflineSour
 
 > 说明：离线包形态的 manifest 深度校验（格式、组件目录、过期天数）需要在解包后进行。当前任务只做外层格式校验，深度校验由安装侧 `extractOfflineBundle`（Task 5）抛出并展示。若希望 doctor 对离线包做完整校验，可在实现时先解包到临时目录再调用 `validateOfflineManifest` 与 `staleFrom`——以「诊断信息对用户可执行」为准，二选一实现并保持测试通过。
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/domains/external-source/diagnose.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add domains/external-source/diagnose.ts test/domains/external-source/diagnose.test.ts
