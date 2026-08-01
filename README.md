@@ -187,13 +187,22 @@ This produces `comet-offline-<version>.tar.gz` (containing `manifest.json` and p
 ```text
 Usage: comet bundle offline [options] <out-dir>
 
-Package OpenSpec, Superpowers, and CodeGraph offline install resources
+Package Comet, OpenSpec, Superpowers, and CodeGraph offline install resources
 
 Options:
   --components <name>  Component to include (default: [])
   --json               Output as JSON
   -h, --help           display help for command
 ```
+
+### CI packaging and release
+
+The repo ships a GitHub Actions workflow (`.github/workflows/offline-bundle.yml`) that builds the offline bundle (Comet itself plus all external dependencies) after the CI build and optionally publishes it:
+
+- **Manual trigger**: on the Actions tab, run `Offline bundle & release`. Check `publish` to upload the bundle to the `v<version>` GitHub Release; leave it unchecked to upload only a workflow artifact
+- **Tag trigger**: pushing a `v*` tag (e.g. `v0.4.0-beta.12`) automatically builds, packages, and publishes to that tag's Release
+
+Release assets include `comet-offline-<version>.tar.gz` (containing `comet/`, `openspec/`, `superpowers/`, `codegraph/` component directories and `manifest.json`). Download the offline package from the Release and cold-start install on an offline machine with `comet init --offline --source <offline-package>`.
 
 ### Offline install
 
