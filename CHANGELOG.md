@@ -2,7 +2,12 @@
 
 All notable changes to @rpamis/comet will be documented in this file.
 
-## What's Changed [0.4.0-beta.12] - 2026-07-30
+## What's Changed [0.4.0-beta.12] - 2026-08-01
+
+### Added
+
+- **Comet offline component**: `comet bundle offline --components comet` now packages the Comet CLI itself (a local `npm pack --ignore-scripts` of the built package), so intranet machines can cold-start install Comet from a single offline bundle. The default bundle now includes Comet plus OpenSpec, Superpowers, and CodeGraph, and unknown component names are rejected with the valid component list.
+- **CI offline bundle & release**: a new `Offline bundle & release` workflow builds the full offline bundle on `workflow_dispatch` (optional `publish` switch) or `v*` tag pushes, uploads the package as a workflow artifact, and publishes it to a GitHub Release when the tag or the `publish` switch is set.
 
 ### Changed
 

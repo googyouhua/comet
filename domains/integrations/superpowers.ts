@@ -3,6 +3,8 @@ import os from 'os';
 import path from 'path';
 import { cp, mkdir, mkdtemp, readdir, rm } from 'fs/promises';
 
+import { ExternalSourceError } from '../external-source/types.js';
+import type { ExternalSourceValue } from '../external-source/types.js';
 import { printCommandErrorDetails } from '../../platform/process/command-error.js';
 import { getPlatformSkillsDir, PLATFORMS } from '../../platform/install/platforms.js';
 import type { InstallScope } from '../../platform/install/types.js';
@@ -53,10 +55,20 @@ const ZCODE_PLATFORM_ID = 'zcode';
 const MIMOCODE_PLATFORM_ID = 'mimocode';
 const STAGE_AGENT = 'claude-code';
 
+function resolveSuperpowersSource(source?: ExternalSourceValue): string {
+  if (!source) return 'obra/superpowers';
+  if (source.kind === 'git') return source.url;
+  if (source.kind === 'local') return source.path;
+  throw new ExternalSourceError(
+    `npm-registry sources are not supported for Superpowers; use a local directory or git URL`,
+  );
+}
+
 function buildSuperpowersInstallCommand(
   _projectPath: string,
   scope: InstallScope,
   platformIds: string[],
+  source?: ExternalSourceValue,
 ): { command: string; args: string[] } {
   const unknownIds = platformIds.filter((id) => !VALID_PLATFORM_IDS.has(id));
   if (unknownIds.length > 0) {
@@ -73,7 +85,7 @@ function buildSuperpowersInstallCommand(
     throw new Error(`No skills CLI agent names resolved for platforms: ${platformIds.join(', ')}`);
   }
 
-  const args = ['skills', 'add', 'obra/superpowers', '-y'];
+  const args = ['skills', 'add', resolveSuperpowersSource(source), '-y'];
   if (scope === 'global') {
     args.push('-g');
   }
@@ -83,24 +95,33 @@ function buildSuperpowersInstallCommand(
   return { command: getNpxExecutable(), args };
 }
 
-function buildLingmaSuperpowersStageCommand(): { command: string; args: string[] } {
+function buildLingmaSuperpowersStageCommand(source?: ExternalSourceValue): {
+  command: string;
+  args: string[];
+} {
   return {
     command: getNpxExecutable(),
-    args: ['skills', 'add', 'obra/superpowers', '-y', '--agent', STAGE_AGENT],
+    args: ['skills', 'add', resolveSuperpowersSource(source), '-y', '--agent', STAGE_AGENT],
   };
 }
 
-function buildZCodeSuperpowersStageCommand(): { command: string; args: string[] } {
+function buildZCodeSuperpowersStageCommand(source?: ExternalSourceValue): {
+  command: string;
+  args: string[];
+} {
   return {
     command: getNpxExecutable(),
-    args: ['skills', 'add', 'obra/superpowers', '-y', '--agent', STAGE_AGENT],
+    args: ['skills', 'add', resolveSuperpowersSource(source), '-y', '--agent', STAGE_AGENT],
   };
 }
 
-function buildMimoCodeSuperpowersStageCommand(): { command: string; args: string[] } {
+function buildMimoCodeSuperpowersStageCommand(source?: ExternalSourceValue): {
+  command: string;
+  args: string[];
+} {
   return {
     command: getNpxExecutable(),
-    args: ['skills', 'add', 'obra/superpowers', '-y', '--agent', STAGE_AGENT],
+    args: ['skills', 'add', resolveSuperpowersSource(source), '-y', '--agent', STAGE_AGENT],
   };
 }
 
@@ -123,10 +144,11 @@ async function copyDirectoryContents(srcDir: string, destDir: string): Promise<v
 async function installSuperpowersForLingma(
   projectPath: string,
   scope: InstallScope,
+  source?: ExternalSourceValue,
 ): Promise<'installed' | 'failed'> {
   return stageAndCopySuperpowers(
     LINGMA_PLATFORM_ID,
-    buildLingmaSuperpowersStageCommand(),
+    buildLingmaSuperpowersStageCommand(source),
     projectPath,
     scope,
     'Lingma',
@@ -136,10 +158,11 @@ async function installSuperpowersForLingma(
 async function installSuperpowersForZCode(
   projectPath: string,
   scope: InstallScope,
+  source?: ExternalSourceValue,
 ): Promise<'installed' | 'failed'> {
   return stageAndCopySuperpowers(
     ZCODE_PLATFORM_ID,
-    buildZCodeSuperpowersStageCommand(),
+    buildZCodeSuperpowersStageCommand(source),
     projectPath,
     scope,
     'ZCode',
@@ -149,10 +172,11 @@ async function installSuperpowersForZCode(
 async function installSuperpowersForMimoCode(
   projectPath: string,
   scope: InstallScope,
+  source?: ExternalSourceValue,
 ): Promise<'installed' | 'failed'> {
   return stageAndCopySuperpowers(
     MIMOCODE_PLATFORM_ID,
-    buildMimoCodeSuperpowersStageCommand(),
+    buildMimoCodeSuperpowersStageCommand(source),
     projectPath,
     scope,
     'MimoCode',
@@ -205,6 +229,7 @@ async function installSuperpowersForPlatforms(
   scope: InstallScope,
   platformIds: string[],
   shouldInstall = true,
+  source?: ExternalSourceValue,
 ): Promise<'installed' | 'failed' | 'skipped'> {
   if (!shouldInstall) {
     return 'skipped';
@@ -222,7 +247,12 @@ async function installSuperpowersForPlatforms(
   let failed = false;
 
   if (skillsCliPlatformIds.length > 0) {
-    const command = buildSuperpowersInstallCommand(projectPath, scope, skillsCliPlatformIds);
+    const command = buildSuperpowersInstallCommand(
+      projectPath,
+      scope,
+      skillsCliPlatformIds,
+      source,
+    );
 
     try {
       execFileSync(command.command, command.args, {
@@ -239,17 +269,17 @@ async function installSuperpowersForPlatforms(
   }
 
   if (shouldInstallLingma) {
-    const lingmaStatus = await installSuperpowersForLingma(projectPath, scope);
+    const lingmaStatus = await installSuperpowersForLingma(projectPath, scope, source);
     if (lingmaStatus === 'failed') failed = true;
   }
 
   if (shouldInstallZCode) {
-    const zcodeStatus = await installSuperpowersForZCode(projectPath, scope);
+    const zcodeStatus = await installSuperpowersForZCode(projectPath, scope, source);
     if (zcodeStatus === 'failed') failed = true;
   }
 
   if (shouldInstallMimoCode) {
-    const mimocodeStatus = await installSuperpowersForMimoCode(projectPath, scope);
+    const mimocodeStatus = await installSuperpowersForMimoCode(projectPath, scope, source);
     if (mimocodeStatus === 'failed') failed = true;
   }
 

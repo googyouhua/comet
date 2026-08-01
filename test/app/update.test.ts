@@ -9,6 +9,7 @@ import { parse } from 'yaml';
 import { getLatestVersion } from '../../platform/version/version.js';
 import { PLATFORMS, type Platform } from '../../platform/install/platforms.js';
 import { installOpenSpec } from '../../domains/integrations/openspec.js';
+import { installCodegraph } from '../../domains/integrations/codegraph.js';
 import {
   buildNpmUpdateArgs,
   detectCometPackageScope,
@@ -63,10 +64,19 @@ vi.mock('../../domains/integrations/openspec.js', () => ({
   ),
 }));
 
+vi.mock('../../domains/integrations/codegraph.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../domains/integrations/codegraph.js')>();
+  return {
+    ...actual,
+    installCodegraph: vi.fn(async () => 'installed'),
+  };
+});
+
 const mockedSelect = vi.mocked(select);
 const mockedSpawn = vi.mocked(spawn);
 const mockedGetLatestVersion = vi.mocked(getLatestVersion);
 const mockedInstallOpenSpec = vi.mocked(installOpenSpec);
+const mockedInstallCodegraph = vi.mocked(installCodegraph);
 
 const claudePlatform: Platform = {
   id: 'claude',
@@ -216,6 +226,7 @@ describe('update command helpers', () => {
     mockedSelect.mockClear();
     mockedSpawn.mockClear();
     mockedGetLatestVersion.mockClear();
+    mockedInstallCodegraph.mockClear();
     mockedInstallOpenSpec.mockReset();
     mockedInstallOpenSpec.mockImplementation(
       async (
@@ -1973,6 +1984,8 @@ describe('update command helpers', () => {
       [],
       'docs',
       expect.any(Function),
+      undefined,
+      undefined,
     );
     await expect(fs.access(path.join(tmpDir, 'openspec'))).rejects.toMatchObject({
       code: 'ENOENT',
@@ -2113,6 +2126,8 @@ describe('update command helpers', () => {
       [],
       'legacy',
       expect.any(Function),
+      undefined,
+      undefined,
     );
     await expect(fs.access(path.join(tmpDir, 'docs', 'openspec'))).rejects.toMatchObject({
       code: 'ENOENT',
@@ -2208,6 +2223,8 @@ describe('update command helpers', () => {
       [],
       'docs',
       expect.any(Function),
+      undefined,
+      undefined,
     );
   });
 
@@ -2367,6 +2384,8 @@ describe('update command helpers', () => {
       [],
       'docs',
       expect.any(Function),
+      undefined,
+      undefined,
     );
   });
 
@@ -2413,6 +2432,8 @@ describe('update command helpers', () => {
       [],
       'docs',
       expect.any(Function),
+      undefined,
+      undefined,
     );
     await expect(fs.readFile(configPath)).resolves.toEqual(configBefore);
   });
@@ -2542,6 +2563,8 @@ describe('update command helpers', () => {
       false,
       [],
       'legacy',
+      undefined,
+      undefined,
       undefined,
     );
     await expect(fs.access(path.join(tmpDir, 'openspec'))).rejects.toMatchObject({
@@ -3273,5 +3296,161 @@ describe('update command helpers', () => {
     const config = await fs.readFile(path.join(fakeHome, '.comet', 'config.yaml'), 'utf-8');
     expect(config).toContain('language: en');
     expect(config).not.toMatch(/^language:/mu);
+  });
+
+  describe('update offline external source dispatch', () => {
+    it('passes the resolved local openspec source into installOpenSpec', async () => {
+      await arrangeClassicDocsOpenSpecUpdate(tmpDir);
+      const mirrorRoot = path.join(tmpDir, 'mirror');
+      await fs.mkdir(path.join(mirrorRoot, 'openspec'), { recursive: true });
+      await fs.mkdir(path.join(mirrorRoot, 'codegraph'), { recursive: true });
+
+      const fakeHome = path.join(tmpDir, 'fake-home-update-source');
+      const homeSpy = vi.spyOn(os, 'homedir').mockReturnValue(fakeHome);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        await updateCommand(tmpDir, {
+          currentProject: true,
+          installMode: 'copy',
+          json: true,
+          skipNpm: true,
+          source: mirrorRoot,
+        });
+      } finally {
+        log.mockRestore();
+        homeSpy.mockRestore();
+      }
+
+      const openSpecArgs = mockedInstallOpenSpec.mock.calls.at(-1);
+      expect(openSpecArgs?.at(-1)).toEqual(
+        expect.objectContaining({ kind: 'local', path: path.join(mirrorRoot, 'openspec') }),
+      );
+    });
+
+    it('passes the resolved local openspec and codegraph sources to the installers under --offline', async () => {
+      await arrangeClassicDocsOpenSpecUpdate(tmpDir);
+      const mirrorRoot = path.join(tmpDir, 'mirror');
+      await fs.mkdir(path.join(mirrorRoot, 'openspec'), { recursive: true });
+      await fs.mkdir(path.join(mirrorRoot, 'codegraph'), { recursive: true });
+      mockedSelect.mockResolvedValueOnce(true as never);
+
+      const fakeHome = path.join(tmpDir, 'fake-home-update-offline');
+      const homeSpy = vi.spyOn(os, 'homedir').mockReturnValue(fakeHome);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        await updateCommand(tmpDir, {
+          currentProject: true,
+          installMode: 'copy',
+          offline: true,
+          source: mirrorRoot,
+        });
+      } finally {
+        log.mockRestore();
+        homeSpy.mockRestore();
+      }
+
+      const openSpecArgs = mockedInstallOpenSpec.mock.calls.at(-1);
+      expect(openSpecArgs?.at(-1)).toEqual(
+        expect.objectContaining({ kind: 'local', path: path.join(mirrorRoot, 'openspec') }),
+      );
+      const codegraphArgs = mockedInstallCodegraph.mock.calls.at(-1);
+      expect(codegraphArgs?.at(-1)).toEqual(
+        expect.objectContaining({ kind: 'local', path: path.join(mirrorRoot, 'codegraph') }),
+      );
+    });
+
+    it('rejects an --offline update whose mirror lacks a codegraph source instead of falling back to the public registry', async () => {
+      await arrangeClassicDocsOpenSpecUpdate(tmpDir);
+      const mirrorRoot = path.join(tmpDir, 'mirror');
+      await fs.mkdir(path.join(mirrorRoot, 'openspec'), { recursive: true });
+
+      const fakeHome = path.join(tmpDir, 'fake-home-update-offline-missing');
+      const homeSpy = vi.spyOn(os, 'homedir').mockReturnValue(fakeHome);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        await expect(
+          updateCommand(tmpDir, {
+            currentProject: true,
+            installMode: 'copy',
+            offline: true,
+            source: mirrorRoot,
+          }),
+        ).rejects.toThrow(/codegraph/iu);
+      } finally {
+        log.mockRestore();
+        homeSpy.mockRestore();
+      }
+
+      expect(mockedInstallOpenSpec).not.toHaveBeenCalled();
+      expect(mockedInstallCodegraph).not.toHaveBeenCalled();
+      expect(mockedSpawn).not.toHaveBeenCalled();
+    });
+
+    it('rejects a git openspec source under --offline instead of silently installing from the public registry', async () => {
+      await arrangeClassicDocsOpenSpecUpdate(tmpDir);
+      const mirrorRoot = path.join(tmpDir, 'mirror');
+      await fs.mkdir(path.join(mirrorRoot, 'codegraph'), { recursive: true });
+      await fs.writeFile(
+        path.join(mirrorRoot, 'sources.yaml'),
+        'sources:\n  openspec: git@example.com:org/openspec.git\n',
+        'utf8',
+      );
+
+      const fakeHome = path.join(tmpDir, 'fake-home-update-offline-git');
+      const homeSpy = vi.spyOn(os, 'homedir').mockReturnValue(fakeHome);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        await expect(
+          updateCommand(tmpDir, {
+            currentProject: true,
+            installMode: 'copy',
+            offline: true,
+            source: mirrorRoot,
+          }),
+        ).rejects.toThrow(/openspec.*git|git.*openspec|offline/iu);
+      } finally {
+        log.mockRestore();
+        homeSpy.mockRestore();
+      }
+
+      expect(mockedInstallOpenSpec).not.toHaveBeenCalled();
+      expect(mockedInstallCodegraph).not.toHaveBeenCalled();
+      expect(mockedSpawn).not.toHaveBeenCalled();
+    });
+
+    it('skips Comet npm self-update under --offline even when self-update is explicitly requested', async () => {
+      await arrangeClassicDocsOpenSpecUpdate(tmpDir);
+      const mirrorRoot = path.join(tmpDir, 'mirror');
+      await fs.mkdir(path.join(mirrorRoot, 'openspec'), { recursive: true });
+      await fs.mkdir(path.join(mirrorRoot, 'codegraph'), { recursive: true });
+      mockedSelect.mockResolvedValueOnce(true as never);
+
+      const fakeHome = path.join(tmpDir, 'fake-home-update-offline-self-update');
+      const homeSpy = vi.spyOn(os, 'homedir').mockReturnValue(fakeHome);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        await updateCommand(tmpDir, {
+          currentProject: true,
+          installMode: 'copy',
+          offline: true,
+          selfUpdate: true,
+          json: true,
+          source: mirrorRoot,
+        });
+        const result = JSON.parse(log.mock.calls.map((call) => call.join(' ')).join('\n'));
+        expect(result.npm).toMatchObject({
+          scope: 'global',
+          status: 'skipped',
+          command: null,
+          reason: 'self-update disabled in offline mode',
+        });
+      } finally {
+        log.mockRestore();
+        homeSpy.mockRestore();
+      }
+
+      expect(mockedGetLatestVersion).not.toHaveBeenCalled();
+      expect(mockedSpawn).not.toHaveBeenCalled();
+    });
   });
 });

@@ -153,6 +153,82 @@ Native 默认把产物放在 `docs/comet/`。如需使用其他项目内根目�
 comet init --workflow native --root artifacts
 ```
 
+## 离线安装外部依赖
+
+`comet init` / `comet update` 安装外部依赖（OpenSpec CLI、Superpowers、CodeGraph CLI）默认走公网。内网或完全离线环境可先用有网机器打包离线资源，再用 `--offline --source` 从本地来源安装；默认公网行为保持不变。
+
+### 打包离线包
+
+在有网环境执行一次打包，供内网机器使用：
+
+```bash
+comet bundle offline ./mirror --components openspec --components superpowers
+```
+
+在 `./mirror` 下生成 `comet-offline-<version>.tar.gz`（内含 `manifest.json` 与逐组件资源）。`--components` 可重复传入以只打包所需组件；缺省打包全部组件：
+
+```text
+Usage: comet bundle offline [options] <out-dir>
+
+Package Comet, OpenSpec, Superpowers, and CodeGraph offline install resources
+
+Options:
+  --components <name>  Component to include (default: [])
+  --json               Output as JSON
+  -h, --help           display help for command
+```
+
+### CI 打包与发布
+
+仓库提供 GitHub Actions 工作流（`.github/workflows/offline-bundle.yml`），构建通过后自动打包「Comet 本体 + 全部外部依赖」离线包，并按触发方式发布：
+
+- **手动触发**：Actions 页面选择 `Offline bundle & release` → `Run workflow`。勾选 `publish` 会把离线包上传到 `v<version>` 的 GitHub Release；不勾选只上传 workflow artifact
+- **打 tag 触发**：推送 `v*` tag（如 `v0.4.0-beta.12`）会自动构建、打包并发布到该 tag 的 Release
+
+发布资产含 `comet-offline-<version>.tar.gz`（内含 `comet/`、`openspec/`、`superpowers/`、`codegraph/` 组件目录与 `manifest.json`）。在完全离线（无 Comet CLI）的环境冷启动安装：
+
+1. 解压离线包，用其中的 Comet 本体 tarball 安装 CLI：`npm install -g <解压目录>/comet/rpamis-comet-<version>.tgz`
+2. 再用离线包作为来源完成外部依赖安装：`comet init --offline --source <离线包路径>`
+
+### 离线安装
+
+```bash
+comet init --offline --source /path/to/mirror
+```
+
+`--source` 支持三种形态：
+
+- **镜像根目录**：目录内放 `openspec/`、`superpowers/`、`codegraph/` 子目录，或提供 `sources.yaml`（存在时优先）
+- **清单文件**（`.yaml` / `.yml` / `.json`）：声明式列出各依赖的镜像地址
+- **离线包**（`.tar.gz`）：`comet bundle offline` 产物，解包后按 `manifest.json` 安装
+
+`sources.yaml` 示例：
+
+```yaml
+sources:
+  openspec: npm://registry.example.com
+  superpowers: git@gitlab.example.com:org/superpowers.git
+  codegraph: file:///opt/mirrors/codegraph
+```
+
+依赖来源值支持三种写法：`npm://` 指向 npm 私有 registry；`file://` 或本地路径指向已 clone 的仓库目录 / tarball；git URL（https / ssh / scp 语法）指向 git 镜像仓库。
+
+更新外部依赖同理：
+
+```bash
+comet update --offline --source <source>
+```
+
+### 诊断
+
+```bash
+comet doctor --source <source>
+```
+
+校验离线来源的存在性与完整性；离线包距打包时间超过 30 天会提示过期警告。
+
+详见 [离线安装外部依赖设计文档](docs/openspec/changes/offline-install-external-deps/design.md)。
+
 ## 对OpenClaw和Hermes、或其他AI平台的支持
 
 对于直接使用通用 `skills` CLI 的平台，可以用下面的方式安装 Comet skill 包：

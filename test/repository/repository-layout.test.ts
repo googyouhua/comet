@@ -62,6 +62,7 @@ describe('repository layout registry', () => {
       'dashboard',
       'engine',
       'eval',
+      'external-source',
       'factory',
       'integrations',
       'skill',

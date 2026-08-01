@@ -170,6 +170,82 @@ Native stores artifacts under `docs/comet/` by default. To use another project-r
 comet init --workflow native --root artifacts
 ```
 
+## Offline Install of External Dependencies
+
+`comet init` / `comet update` install external dependencies (OpenSpec CLI, Superpowers, CodeGraph CLI) from public sources by default. For intranet or fully offline environments, package the offline resources once on a networked machine, then install from a local source with `--offline --source`; the default public-source behavior is unchanged.
+
+### Packaging the offline bundle
+
+Run once on a networked machine to prepare a bundle for offline use:
+
+```bash
+comet bundle offline ./mirror --components openspec --components superpowers
+```
+
+This produces `comet-offline-<version>.tar.gz` (containing `manifest.json` and per-component resources) under `./mirror`. Repeat `--components` to package only the components you need; omitting it packages all components:
+
+```text
+Usage: comet bundle offline [options] <out-dir>
+
+Package Comet, OpenSpec, Superpowers, and CodeGraph offline install resources
+
+Options:
+  --components <name>  Component to include (default: [])
+  --json               Output as JSON
+  -h, --help           display help for command
+```
+
+### CI packaging and release
+
+The repo ships a GitHub Actions workflow (`.github/workflows/offline-bundle.yml`) that builds the offline bundle (Comet itself plus all external dependencies) after the CI build and optionally publishes it:
+
+- **Manual trigger**: on the Actions tab, run `Offline bundle & release`. Check `publish` to upload the bundle to the `v<version>` GitHub Release; leave it unchecked to upload only a workflow artifact
+- **Tag trigger**: pushing a `v*` tag (e.g. `v0.4.0-beta.12`) automatically builds, packages, and publishes to that tag's Release
+
+Release assets include `comet-offline-<version>.tar.gz` (containing `comet/`, `openspec/`, `superpowers/`, `codegraph/` component directories and `manifest.json`). To cold-start on a fully offline machine (no Comet CLI):
+
+1. Extract the offline package and install the Comet CLI from its bundled tarball: `npm install -g <extract-dir>/comet/rpamis-comet-<version>.tgz`
+2. Then install external dependencies from the package: `comet init --offline --source <offline-package-path>`
+
+### Offline install
+
+```bash
+comet init --offline --source /path/to/mirror
+```
+
+`--source` accepts three forms:
+
+- **Mirror root directory**: containing `openspec/`, `superpowers/`, `codegraph/` subdirectories, or a `sources.yaml` (used first when present)
+- **Manifest file** (`.yaml` / `.yml` / `.json`): declaratively lists each dependency's mirror address
+- **Offline package** (`.tar.gz`): produced by `comet bundle offline`; extracted and installed following `manifest.json`
+
+Example `sources.yaml`:
+
+```yaml
+sources:
+  openspec: npm://registry.example.com
+  superpowers: git@gitlab.example.com:org/superpowers.git
+  codegraph: file:///opt/mirrors/codegraph
+```
+
+Dependency source values support three forms: `npm://` points to a private npm registry; `file://` or a local path points to a cloned repository directory / tarball; a git URL (https / ssh / scp syntax) points to a git mirror repository.
+
+Updating external dependencies works the same way:
+
+```bash
+comet update --offline --source <source>
+```
+
+### Diagnostics
+
+```bash
+comet doctor --source <source>
+```
+
+Validates that the offline source exists and is complete; warns when an offline package is stale (built more than 30 days ago).
+
+See the [offline install design doc](docs/openspec/changes/offline-install-external-deps/design.md) for details.
+
 ## Support for OpenClaw and Hermes, and other AI platforms
 
 For platforms that use the generic `skills` CLI directly, you can install the Comet skill package with:
