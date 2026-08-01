@@ -80,6 +80,8 @@ interface UpdateOptions {
   npmSkipReason?: string;
   skipPackageSelfUpdate?: boolean;
   platform?: string;
+  offline?: boolean;
+  source?: string;
 }
 
 type SkillLanguage = SkillLanguageId;
@@ -2132,6 +2134,10 @@ export async function updateCommand(
   const projectPath = path.resolve(targetPath);
   const log = options.json ? () => undefined : console.log;
   const lang = options.language ?? 'en';
+
+  if (options.offline && !options.source) {
+    throw new Error(t(lang, 'offlineRequiresSource'));
+  }
 
   assertProjectScopeOptions(options);
   if (options.platform && options.allProjects) {

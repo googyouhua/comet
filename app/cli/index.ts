@@ -85,6 +85,11 @@ program
     ]),
   )
   .option('--root <artifact-root>', 'Native artifact root relative to the project')
+  .option('--offline', 'Install external dependencies from an offline source')
+  .option(
+    '--source <source>',
+    'Offline source: mirror root directory, .yaml/.yml/.json manifest, or .tar.gz offline package',
+  )
   .action(async (targetPath = '.', options) => {
     const result = await initCommand(targetPath, { ...options, artifactRoot: options.root });
     process.exitCode = exitCodeForCommandResult(result);
@@ -172,6 +177,11 @@ program
   .option('--current-project', 'Update only the current project')
   .option('--self-update', 'Update the Comet npm package before refreshing project assets')
   .option('--skip-self-update', 'Skip the Comet npm package self-update')
+  .option('--offline', 'Install external dependencies from an offline source')
+  .option(
+    '--source <source>',
+    'Offline source: mirror root directory, .yaml/.yml/.json manifest, or .tar.gz offline package',
+  )
   .addOption(new Option('--skip-npm', 'Deprecated alias for --skip-self-update').hideHelp())
   .action(async (targetPath = '.', options) => {
     const result = await updateCommand(targetPath, options);

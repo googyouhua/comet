@@ -82,6 +82,8 @@ type InitOptions = {
   artifactRoot?: string;
   platform?: string;
   codegraph?: 'init' | 'skip';
+  offline?: boolean;
+  source?: string;
 };
 
 function workflowChoiceNames(lang: string): Array<{
@@ -477,6 +479,10 @@ export async function initCommand(
 ): Promise<CommandExecutionResult> {
   const projectPath = path.resolve(targetPath);
   const log = options.json ? () => undefined : console.log;
+
+  if (options.offline && !options.source) {
+    throw new Error(t(options.language, 'offlineRequiresSource'));
+  }
 
   await printCometBanner({ enabled: !options.json });
   if (!options.json) {
