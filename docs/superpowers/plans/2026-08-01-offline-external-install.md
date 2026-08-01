@@ -2270,7 +2270,7 @@ git commit -m "feat(update): dispatch offline external sources"
   ): Promise<CommandExecutionResult>;
   ```
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `test/app/bundle-offline.test.ts`：
 
@@ -2319,12 +2319,12 @@ describe('bundle offline command', () => {
 });
 ```
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/app/bundle-offline.test.ts`
 Expected: FAIL，`bundle-offline.js` 不存在
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `app/commands/bundle-offline.ts`：
 
@@ -2388,12 +2388,12 @@ bundle
 
 > 注意：`collect` 定义在 `app/cli/index.ts:60`，`--components` 可重复传入。
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/app/bundle-offline.test.ts test/app/cli-help.test.ts test/app/cli-smoke.test.ts`
 Expected: 全部 PASS（`cli-help.test.ts` 的 `bundleHelp.stdout.not.toContain(...)` 断言若因新子命令变化需在实现时同步调整）
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/commands/bundle-offline.ts app/cli/index.ts test/app/bundle-offline.test.ts
