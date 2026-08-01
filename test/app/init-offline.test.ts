@@ -129,11 +129,36 @@ describe('init offline flow', () => {
     });
 
     const openSpecArgs = vi.mocked(installOpenSpec).mock.calls.at(-1);
-    expect(openSpecArgs?.at(-1)).toEqual(expect.objectContaining({ kind: 'local' }));
+    expect(openSpecArgs?.at(-1)).toEqual(
+      expect.objectContaining({ kind: 'local', path: path.join(tmpDir, 'openspec') }),
+    );
     const superpowersArgs = vi.mocked(installSuperpowersForPlatforms).mock.calls.at(-1);
-    expect(superpowersArgs?.at(-1)).toEqual(expect.objectContaining({ kind: 'local' }));
+    expect(superpowersArgs?.at(-1)).toEqual(
+      expect.objectContaining({ kind: 'local', path: path.join(tmpDir, 'superpowers') }),
+    );
     const codegraphArgs = vi.mocked(installCodegraph).mock.calls.at(-1);
-    expect(codegraphArgs?.at(-1)).toEqual(expect.objectContaining({ kind: 'local' }));
+    expect(codegraphArgs?.at(-1)).toEqual(
+      expect.objectContaining({ kind: 'local', path: path.join(tmpDir, 'codegraph') }),
+    );
+  });
+
+  it('rejects --codegraph init under --offline instead of silently dropping the offline source and installing the public package', async () => {
+    mkdirSync(path.join(tmpDir, 'openspec'));
+    mkdirSync(path.join(tmpDir, 'superpowers'));
+    mkdirSync(path.join(tmpDir, 'codegraph'));
+    const { initCommand } = await import('../../app/commands/init.js');
+    const { initializeCodegraphProject } = await import('../../domains/integrations/codegraph.js');
+
+    await expect(
+      initCommand(tmpDir, {
+        yes: true,
+        scope: 'project',
+        offline: true,
+        source: tmpDir,
+        codegraph: 'init',
+      }),
+    ).rejects.toThrow(/codegraph init/iu);
+    expect(initializeCodegraphProject).not.toHaveBeenCalled();
   });
 
   it('rejects a git source for OpenSpec under --offline instead of silently falling back to the public registry', async () => {

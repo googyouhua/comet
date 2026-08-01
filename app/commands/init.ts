@@ -169,6 +169,23 @@ function assertOfflineSourceSupported(
   }
 }
 
+// The `--codegraph init` path initializes the index through
+// initializeCodegraphProject, which does not accept an external source. Under
+// --offline it would silently install the public @colbymchenry/codegraph
+// package (dropping the declared mirror source), which breaks the --offline
+// guarantee. The combination is rejected instead of touching the network.
+function assertOfflineCodegraphInitSupported(
+  offline: boolean,
+  codegraph: InitOptions['codegraph'],
+  lang: string,
+): void {
+  if (offline && codegraph === 'init') {
+    throw new ExternalSourceError(
+      `${t(lang, 'offlineSourceInvalid')} --codegraph init cannot be used with --offline: the init path cannot consume an offline codegraph source and would silently fall back to installing the public "@colbymchenry/codegraph" package; use --codegraph skip (or omit --codegraph) and install codegraph from the offline mirror instead`,
+    );
+  }
+}
+
 type InstallStatus = 'installed' | 'skipped' | 'failed';
 type ComponentAction = 'overwrite' | 'skip' | 'install' | 'reuse';
 type BulkOverwriteChoice = 'overwrite-all' | 'skip-all' | 'choose';
@@ -526,6 +543,7 @@ export async function initCommand(
 
   const language = await selectLanguage(options);
   const lang = language.id;
+  assertOfflineCodegraphInitSupported(options.offline === true, options.codegraph, lang);
 
   log(`  ${t(lang, 'settingUp')} ${projectPath}\n`);
 
