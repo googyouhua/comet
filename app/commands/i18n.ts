@@ -86,7 +86,15 @@ export type TranslationKey =
   | 'installModeCopy'
   | 'installModeSymlink'
   | 'symlinkCreated'
-  | 'symlinkFailed';
+  | 'symlinkFailed'
+  | 'offlineRequiresSource'
+  | 'offlineMissingDependency'
+  | 'offlineSourceInvalid'
+  | 'installingFromSource'
+  | 'bundleOfflineTitle'
+  | 'bundleOfflineCreated'
+  | 'bundleOfflineComponents'
+  | 'bundleOfflineManifest';
 
 const TRANSLATIONS: Record<Language, Record<TranslationKey, string>> = {
   en: {
@@ -177,6 +185,16 @@ const TRANSLATIONS: Record<Language, Record<TranslationKey, string>> = {
     installModeSymlink: 'Symlink (shared central store, saves space)',
     symlinkCreated: 'symlink created',
     symlinkFailed: 'symlink creation failed',
+    offlineRequiresSource:
+      '--offline requires --source <source>: provide a mirror root, manifest, or offline package',
+    offlineMissingDependency:
+      'offline mode requires a source for every selected dependency; missing:',
+    offlineSourceInvalid: 'invalid --source value:',
+    installingFromSource: 'Installing from offline source',
+    bundleOfflineTitle: 'Building offline bundle',
+    bundleOfflineCreated: 'Offline bundle created at',
+    bundleOfflineComponents: 'Components:',
+    bundleOfflineManifest: 'manifest',
   },
   zh: {
     settingUp: '正在设置 Comet：',
@@ -265,6 +283,14 @@ const TRANSLATIONS: Record<Language, Record<TranslationKey, string>> = {
     installModeSymlink: 'Symlink（共享中央存储，节省空间）',
     symlinkCreated: 'Symlink 已创建',
     symlinkFailed: 'Symlink 创建失败',
+    offlineRequiresSource: '--offline 必须搭配 --source <source>：提供镜像根目录、清单文件或离线包',
+    offlineMissingDependency: '离线模式下每个选中依赖都必须声明来源；缺失：',
+    offlineSourceInvalid: '无效的 --source 值：',
+    installingFromSource: '正在从离线来源安装',
+    bundleOfflineTitle: '正在打包离线包',
+    bundleOfflineCreated: '离线包已生成：',
+    bundleOfflineComponents: '组件：',
+    bundleOfflineManifest: '清单',
   },
 };
 
