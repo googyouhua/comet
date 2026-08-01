@@ -1646,7 +1646,7 @@ git commit -m "feat(integrations): support registry and local sources for OpenSp
   ```
   命令构造：默认 `['skills', 'add', 'obra/superpowers', '-y', ...]`；`git` 来源把 `'obra/superpowers'` 替换为 `source.url`；`local` 来源替换为 `source.path`（设计 §3.2，实测可行）。`npm-registry` 对 Superpowers 不支持，抛 `ExternalSourceError`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `test/domains/integrations/superpowers.test.ts` 新增 describe：
 
@@ -1689,12 +1689,12 @@ describe('superpowers offline sources', () => {
 });
 ```
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/domains/integrations/superpowers.test.ts`
 Expected: 新用例 FAIL
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 在文件顶部引入：`import { ExternalSourceError } from '../external-source/types.js';` 和 `import type { ExternalSourceValue } from '../external-source/types.js';`
 
@@ -1742,12 +1742,12 @@ function buildSuperpowersInstallCommand(
 
 `installSuperpowersForPlatforms`：追加 `source?: ExternalSourceValue` 参数，并在 `buildSuperpowersInstallCommand(...)` 与三个 staging 调用处透传。
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/domains/integrations/superpowers.test.ts`
 Expected: 全部 PASS（含既有用例）
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add domains/integrations/superpowers.ts test/domains/integrations/superpowers.test.ts
