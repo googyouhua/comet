@@ -178,10 +178,31 @@ export async function extractOfflineBundle(
   const manifest = parseOfflineManifest(await fs.promises.readFile(manifestPath, 'utf8'));
   for (const component of manifest.components) {
     const componentDir = path.join(destDir, component);
-    if (!fs.statSync(componentDir).isDirectory()) {
+    if (!fs.existsSync(componentDir) || !fs.statSync(componentDir).isDirectory()) {
       throw new ExternalSourceError(
         `Offline package "${source}" is missing component directory "${component}"`,
       );
+    }
+  }
+  if (manifest.checksums) {
+    for (const [relative, expected] of Object.entries(manifest.checksums)) {
+      const filePath = path.join(destDir, relative);
+      let actual: string;
+      try {
+        actual = crypto
+          .createHash('sha256')
+          .update(await fs.promises.readFile(filePath))
+          .digest('hex');
+      } catch {
+        throw new ExternalSourceError(
+          `Offline package "${source}" checksum mismatch for "${relative}": file is missing`,
+        );
+      }
+      if (actual !== expected) {
+        throw new ExternalSourceError(
+          `Offline package "${source}" checksum mismatch for "${relative}"`,
+        );
+      }
     }
   }
   return { root: destDir, manifest };

@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { execFileSync } from 'child_process';
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -50,17 +51,22 @@ describe('external-source bundle', () => {
         return Buffer.from('openspec-1.5.0.tgz');
       }
       if (command === 'git') {
-        const clonePath = args[
-          args.indexOf('--') === -1 ? args.length - 1 : args.length - 1
-        ] as string;
-        fs.mkdirSync(path.join(clonePath, '.claude', 'skills', 'test-driven-development'), {
-          recursive: true,
-        });
-        fs.writeFileSync(
-          path.join(clonePath, '.claude', 'skills', 'test-driven-development', 'SKILL.md'),
-          '# TDD\n',
-        );
-        return Buffer.from('fake-clone');
+        const first = args[0] as string;
+        if (first === 'clone') {
+          const clonePath = args[args.length - 1] as string;
+          fs.mkdirSync(path.join(clonePath, '.claude', 'skills', 'test-driven-development'), {
+            recursive: true,
+          });
+          fs.writeFileSync(
+            path.join(clonePath, '.claude', 'skills', 'test-driven-development', 'SKILL.md'),
+            '# TDD\n',
+          );
+          return Buffer.from('fake-clone');
+        }
+        if (first === '-C' && args.includes('rev-parse')) {
+          return Buffer.from('fake-commit');
+        }
+        return Buffer.from('');
       }
       return Buffer.from('');
     });
@@ -115,5 +121,82 @@ describe('external-source bundle', () => {
       expect.stringContaining('git'),
       expect.anything(),
     );
+  });
+
+  it('rejects an offline package whose file checksums do not match', async () => {
+    const { extractOfflineBundle, buildOfflineManifest } =
+      await import('../../../domains/external-source/bundle.js');
+    const { createTarGzFromDir } = await import('../../../domains/external-source/tar.js');
+    const pkgDir = path.join(tmpDir, 'pkg-tampered');
+    fs.mkdirSync(path.join(pkgDir, 'openspec'), { recursive: true });
+    fs.writeFileSync(path.join(pkgDir, 'openspec', 'openspec-1.5.0.tgz'), 'opaque');
+    const manifest = buildOfflineManifest({
+      packageVersion: '0.4.0-beta.11',
+      components: ['openspec'],
+      sources: { openspec: 'https://registry.npmjs.org' },
+    });
+    manifest.checksums = {
+      'openspec/openspec-1.5.0.tgz': crypto.createHash('sha256').update('opaque').digest('hex'),
+    };
+    fs.writeFileSync(path.join(pkgDir, 'manifest.json'), JSON.stringify(manifest));
+
+    fs.writeFileSync(path.join(pkgDir, 'openspec', 'openspec-1.5.0.tgz'), 'tampered');
+    const archivePath = path.join(tmpDir, 'tampered.tar.gz');
+    fs.writeFileSync(archivePath, await createTarGzFromDir(pkgDir));
+
+    await expect(
+      extractOfflineBundle(archivePath, path.join(tmpDir, 'extracted-tampered')),
+    ).rejects.toMatchObject({
+      name: 'ExternalSourceError',
+      message: expect.stringMatching(/checksum mismatch/i),
+    });
+  });
+
+  it('extracts an offline package without checksums (backward compatible)', async () => {
+    const { extractOfflineBundle, buildOfflineManifest } =
+      await import('../../../domains/external-source/bundle.js');
+    const { createTarGzFromDir } = await import('../../../domains/external-source/tar.js');
+    const pkgDir = path.join(tmpDir, 'pkg-no-checksums');
+    fs.mkdirSync(path.join(pkgDir, 'openspec'), { recursive: true });
+    fs.writeFileSync(path.join(pkgDir, 'openspec', 'openspec-1.5.0.tgz'), 'opaque');
+    const manifest = buildOfflineManifest({
+      packageVersion: '0.4.0-beta.11',
+      components: ['openspec'],
+      sources: { openspec: 'https://registry.npmjs.org' },
+    });
+    fs.writeFileSync(path.join(pkgDir, 'manifest.json'), JSON.stringify(manifest));
+    const archivePath = path.join(tmpDir, 'no-checksums.tar.gz');
+    fs.writeFileSync(archivePath, await createTarGzFromDir(pkgDir));
+
+    const extracted = await extractOfflineBundle(
+      archivePath,
+      path.join(tmpDir, 'extracted-no-checksums'),
+    );
+    expect(
+      fs.readFileSync(path.join(extracted.root, 'openspec', 'openspec-1.5.0.tgz'), 'utf8'),
+    ).toBe('opaque');
+  });
+
+  it('rejects an offline package with a missing component directory', async () => {
+    const { extractOfflineBundle, buildOfflineManifest } =
+      await import('../../../domains/external-source/bundle.js');
+    const { createTarGzFromDir } = await import('../../../domains/external-source/tar.js');
+    const pkgDir = path.join(tmpDir, 'pkg-missing-dir');
+    fs.mkdirSync(pkgDir, { recursive: true });
+    const manifest = buildOfflineManifest({
+      packageVersion: '0.4.0-beta.11',
+      components: ['superpowers'],
+      sources: { superpowers: 'commit-abc' },
+    });
+    fs.writeFileSync(path.join(pkgDir, 'manifest.json'), JSON.stringify(manifest));
+    const archivePath = path.join(tmpDir, 'missing-dir.tar.gz');
+    fs.writeFileSync(archivePath, await createTarGzFromDir(pkgDir));
+
+    await expect(
+      extractOfflineBundle(archivePath, path.join(tmpDir, 'extracted-missing')),
+    ).rejects.toMatchObject({
+      name: 'ExternalSourceError',
+      message: expect.stringMatching(/missing component directory "superpowers"/u),
+    });
   });
 });
