@@ -399,7 +399,7 @@ git commit -m "ci: add offline bundle and release workflow"
 - Consumes: Task 1 的 CLI 描述变更（README 两处 usage 帮助块须同步更新为 `Package Comet, OpenSpec, Superpowers, and CodeGraph offline install resources`）；Task 2 的 workflow 名称与触发方式。
 - Produces: README 中「CI 打包与发布」章节，说明手动触发（publish 开关）与 tag 触发的发布行为。
 
-- [ ] **Step 1: 中文 README 新增章节（README-zh.md）**
+- [x] **Step 1: 中文 README 新增章节（README-zh.md）**
 
 在 `README-zh.md` 的「### 打包离线包」段落末尾（usage 代码块结束之后、「### 离线安装」之前）插入：
 
@@ -420,7 +420,7 @@ git commit -m "ci: add offline bundle and release workflow"
 Package Comet, OpenSpec, Superpowers, and CodeGraph offline install resources
 ```
 
-- [ ] **Step 2: 校验中文版并 Commit**
+- [x] **Step 2: 校验中文版并 Commit**
 
 Run: `npx vitest run test/repository/readme.test.ts && npx prettier --check README-zh.md`
 Expected: 通过（readme.test.ts 断言的两个语言版本 feature 概要保持对齐，不受新增章节影响）。
@@ -431,7 +431,7 @@ git add README-zh.md
 git commit -m "docs: add CI offline bundle and release usage (zh)"
 ```
 
-- [ ] **Step 3: 英文 README 新增章节（README.md）**
+- [x] **Step 3: 英文 README 新增章节（README.md）**
 
 在 `README.md` 的「### Packaging the offline bundle」段落末尾（usage 代码块结束之后、「### Offline install」之前）插入：
 
@@ -452,7 +452,7 @@ Release assets include `comet-offline-<version>.tar.gz` (containing `comet/`, `o
 Package Comet, OpenSpec, Superpowers, and CodeGraph offline install resources
 ```
 
-- [ ] **Step 4: 校验英文版并 Commit**
+- [x] **Step 4: 校验英文版并 Commit**
 
 Run: `npx vitest run test/repository/readme.test.ts && npx prettier --check README.md`
 Expected: 通过。
