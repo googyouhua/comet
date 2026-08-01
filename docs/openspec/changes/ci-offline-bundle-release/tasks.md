@@ -1,7 +1,7 @@
 ## 1. comet 组件纳入离线包
 
-- [ ] 1.1 `domains/external-source/bundle.ts`：`OFFLINE_COMPONENTS` 追加 `'comet'`，复用 `stageNpmTarball` 打包 `@rpamis/comet`，sources 记录 `comet: '@rpamis/comet'`
-- [ ] 1.2 测试：`bundle.test.ts` 新增 comet 组件用例——`--components comet` 生成含 `comet/` 组件目录与 manifest components 含 comet；缺省打包含全部四组件；`bogus` 组件名报错并列出合法名（含 comet）
+- [x] 1.1 `domains/external-source/bundle.ts`：`OFFLINE_COMPONENTS` 追加 `'comet'`，复用 `stageNpmTarball` 打包 `@rpamis/comet`，sources 记录 `comet: '@rpamis/comet'`
+- [x] 1.2 测试：`bundle.test.ts` 新增 comet 组件用例——`--components comet` 生成含 `comet/` 组件目录与 manifest components 含 comet；缺省打包含全部四组件；`bogus` 组件名报错并列出合法名（含 comet）
 
 ## 2. CI 打包与发布工作流
 

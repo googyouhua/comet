@@ -57,7 +57,7 @@ base-ref: 905617874d22e645e575f88a6b0ba59e29d0f38f
   - `bundleOfflineCommand` 未知组件报错：`Unknown offline component(s): X. Valid components: comet, openspec, superpowers, codegraph`
   - CLI 描述：`Package Comet, OpenSpec, Superpowers, and CodeGraph offline install resources`
 
-- [ ] **Step 1: 写失败测试（bundle.test.ts 三个新用例）**
+- [x] **Step 1: 写失败测试（bundle.test.ts 三个新用例）**
 
 在 `test/domains/external-source/bundle.test.ts` 的 describe 内、`it('rejects an offline package with a missing component directory', ...)` 用例之后追加三个用例。mock 统一约定：`npm pack` 时若 `args[1]`（packageSpec）为本地根路径（不以 `@` 开头且不含 `://`），写出 `rpamis-comet-<version>.tgz`；否则按 spec 是否含 `openspec` 区分。
 
@@ -141,7 +141,7 @@ it('rejects an unknown component and lists valid names including comet', async (
 });
 ```
 
-- [ ] **Step 2: 写失败测试（bundle-offline.test.ts 断言更新）**
+- [x] **Step 2: 写失败测试（bundle-offline.test.ts 断言更新）**
 
 把 `test/app/bundle-offline.test.ts` 中 `it('rejects unknown components', ...)` 用例整体替换为：
 
@@ -154,12 +154,12 @@ it('rejects unknown components and lists valid names including comet', async () 
 });
 ```
 
-- [ ] **Step 3: 运行测试确认失败**
+- [x] **Step 3: 运行测试确认失败**
 
 Run: `npx vitest run test/domains/external-source/bundle.test.ts test/app/bundle-offline.test.ts`
 Expected: comet 三个用例失败（如 `sources.comet` 为 undefined、`components` 缺 comet、bogus 未被拒绝）；app 用例因消息不含合法名而失败。既有 openspec/superpowers 用例应继续通过。
 
-- [ ] **Step 4: 实现 bundle.ts 变更**
+- [x] **Step 4: 实现 bundle.ts 变更**
 
 在 `domains/external-source/bundle.ts` 依次修改：
 
@@ -243,7 +243,7 @@ async function stageNpmTarball(
     }
 ```
 
-- [ ] **Step 5: 实现命令层变更**
+- [x] **Step 5: 实现命令层变更**
 
 `app/commands/bundle-offline.ts` 未知组件报错消息追加合法名：
 
@@ -261,17 +261,17 @@ async function stageNpmTarball(
   .description('Package Comet, OpenSpec, Superpowers, and CodeGraph offline install resources')
 ```
 
-- [ ] **Step 6: 运行测试确认通过**
+- [x] **Step 6: 运行测试确认通过**
 
 Run: `npx vitest run test/domains/external-source/bundle.test.ts test/app/bundle-offline.test.ts`
 Expected: 全部 PASS（含既有 openspec/superpowers/codegraph 回归用例）。
 
-- [ ] **Step 7: 格式与 lint 检查**
+- [x] **Step 7: 格式与 lint 检查**
 
 Run: `pnpm format:check`（小范围也可只对改动文件）然后 `pnpm lint`
 Expected: 无格式差异；eslint 与 `lint:architecture` 通过。
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add domains/external-source/bundle.ts app/commands/bundle-offline.ts app/cli/index.ts test/domains/external-source/bundle.test.ts test/app/bundle-offline.test.ts
