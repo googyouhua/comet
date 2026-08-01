@@ -369,7 +369,7 @@ git commit -m "feat(external-source): add source types and sources.yaml parsing"
 - 存在且为目录 → `mirror-root`
 - 其余 → `ExternalSourceError`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `test/domains/external-source/parse.test.ts`：
 
@@ -454,12 +454,12 @@ describe('external-source parse', () => {
 });
 ```
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/domains/external-source/parse.test.ts`
 Expected: FAIL，`parse.js` 不存在
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `domains/external-source/parse.ts`：
 
@@ -575,12 +575,12 @@ export function resolveDependencySource(
 }
 ```
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/domains/external-source/parse.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add domains/external-source/parse.ts test/domains/external-source/parse.test.ts
@@ -945,7 +945,7 @@ git commit -m "feat(external-source): add dependency-free tar.gz reader/writer"
 
 > 设计决定：`resolveExternalSource` 对 `offline-package` 形态只标记不展开；展开动作由编排层（init/update 离线流程、doctor 诊断）先调用 `extractOfflineBundle` 拿到临时根目录，再复用 mirror-root 解析。临时目录由编排层负责清理。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `test/domains/external-source/bundle.test.ts`：
 
@@ -1054,12 +1054,12 @@ describe('external-source bundle', () => {
 });
 ```
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/domains/external-source/bundle.test.ts`
 Expected: FAIL，`bundle.js` 不存在
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `domains/external-source/bundle.ts`：
 
@@ -1255,12 +1255,12 @@ export async function extractOfflineBundle(
 > 说明：`getCurrentVersion` 目前未在本模块使用（version 由调用方传入），保留 import 以在后续打包命令统一取版本；若 lint 报未使用导入，改为在 `createOfflineBundle` 中直接用 `getCurrentVersion()` 作为 `options.version` 缺省值：
 > `const version = options.version ?? getCurrentVersion();` 并把调用处同步调整。
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/domains/external-source/bundle.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add domains/external-source/bundle.ts test/domains/external-source/bundle.test.ts
@@ -1895,7 +1895,7 @@ git commit -m "feat(integrations): support registry and local sources for CodeGr
   - `bundleOfflineComponents`
   - `bundleOfflineManifest`
 
-- [x] **Step 1: 写失败测试**
+- [ ] **Step 1: 写失败测试**
 
 在 `test/app/cli-eval-options.test.ts` 或 `test/app/init.test.ts` 中不存在针对 i18n 的独立断言测试；此处以「类型完整性」为验证：`TRANSLATIONS` 两个 locale 必须包含全部 `TranslationKey`（TS 类型 `Record<Language, Record<TranslationKey, string>>` 编译期保证）。先更新类型再补文案，编译通过即为验证。
 
@@ -1938,14 +1938,14 @@ zh：
     bundleOfflineManifest: '清单',
 ```
 
-- [x] **Step 2: 验证编译通过**
+- [ ] **Step 2: 验证编译通过**
 
 Run: `npx tsc --noEmit`
 Expected: 无类型错误（两个 locale 都覆盖新 key）
 
 > 若仓库不提供独立 `tsc --noEmit` 脚本，用 `npx vitest run test/app/init.test.ts test/app/cli-smoke.test.ts` 作为编译冒烟；两者都通过即代表类型一致。
 
-- [x] **Step 3: Commit**
+- [ ] **Step 3: Commit**
 
 ```bash
 git add app/commands/i18n.ts
