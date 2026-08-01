@@ -289,7 +289,7 @@ git commit -m "feat(offline): add comet component to offline bundle"
 - Consumes: Task 1 产出的 `comet bundle offline`（含 `--components comet`）能力；`bin/comet.js`（import `dist/app/cli/index.js`）。
 - Produces: `.github/workflows/offline-bundle.yml` —— `workflow_dispatch`（`inputs.publish` 布尔开关）+ `push: tags: ['v*']` 触发；`permissions: contents: write`；产物 `out/comet-offline-<version>.tar.gz`（含 comet 四组件）。
 
-- [ ] **Step 1: 解析 softprops/action-gh-release 的 commit SHA**
+- [x] **Step 1: 解析 softprops/action-gh-release 的 commit SHA**
 
 `test/repository/ci-workflows.test.ts:34` 要求所有第三方 action 必须 pin 到 40 位 commit SHA（`uses: owner/action@<40hex> # vX.Y.Z`）。解析要 pin 的版本：
 
@@ -299,7 +299,7 @@ git ls-remote https://github.com/softprops/action-gh-release.git refs/tags/v2.2.
 
 Expected: 输出 `<40 位十六进制 SHA>\trefs/tags/v2.2.2`。记下该 SHA（下文 `<SOFTPROPS_SHA>` 处替换）。其余 action 复用 ci.yml 的 pin：`actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0`、`pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9`、`actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0`、`actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1`。
 
-- [ ] **Step 2: 创建 workflow 文件**
+- [x] **Step 2: 创建 workflow 文件**
 
 创建 `.github/workflows/offline-bundle.yml`，将 `<SOFTPROPS_SHA>` 替换为 Step 1 解析出的真实 SHA：
 
@@ -364,7 +364,7 @@ jobs:
 
 行为映射（design 3.3 表）：`workflow_dispatch` + publish=true → 发布到 `v<version>` Release；publish=false → 仅 artifact；push tag `v*` → 发布到该 tag 的 Release。`--ignore-scripts` 由 Task 1 的 `createOfflineBundle` comet 分支保证（CI 不重复构建）。
 
-- [ ] **Step 3: 验证 workflow 契约**
+- [x] **Step 3: 验证 workflow 契约**
 
 Run: `npx vitest run test/repository/ci-workflows.test.ts`
 Expected: 全部 PASS——「pins third-party actions to immutable commit SHAs」用例会遍历 `.github/workflows/*.yml`（含新文件）校验所有第三方 action 为 40 位 SHA。
@@ -377,7 +377,7 @@ docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7@sha256:887a259a5
 
 Expected: 无 error（`on`、`if: github.event_name == 'push' || inputs.publish`、`tag_name` 表达式均合法）。
 
-- [ ] **Step 4: 格式检查与 Commit**
+- [x] **Step 4: 格式检查与 Commit**
 
 Run: `npx prettier --write .github/workflows/offline-bundle.yml`
 然后：

@@ -5,9 +5,9 @@
 
 ## 2. CI 打包与发布工作流
 
-- [ ] 2.1 新增 `.github/workflows/offline-bundle.yml`：`workflow_dispatch`（输入 `publish` 开关）+ `push: tags: ['v*']` 触发
-- [ ] 2.2 工作流步骤：checkout → pnpm setup → install → `pnpm build` → 打包 `comet bundle offline ./out --components comet --components openspec --components superpowers --components codegraph` → 上传 workflow artifact
-- [ ] 2.3 发布逻辑：tag 触发自动发布 GitHub Release；手动触发 `publish=true` 时发布，`false` 时仅 artifact；权限 `contents: write`
+- [x] 2.1 新增 `.github/workflows/offline-bundle.yml`：`workflow_dispatch`（输入 `publish` 开关）+ `push: tags: ['v*']` 触发
+- [x] 2.2 工作流步骤：checkout → pnpm setup → install → `pnpm build` → 打包 `comet bundle offline ./out --components comet --components openspec --components superpowers --components codegraph` → 上传 workflow artifact
+- [x] 2.3 发布逻辑：tag 触发自动发布 GitHub Release；手动触发 `publish=true` 时发布，`false` 时仅 artifact；权限 `contents: write`
 
 ## 3. 文档与验证
 
