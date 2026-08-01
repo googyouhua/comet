@@ -55,6 +55,7 @@ import {
   bundleReviewSummaryCommand,
   bundleReviewCommand,
 } from '../commands/bundle.js';
+import { bundleOfflineCommand } from '../commands/bundle-offline.js';
 
 const program = new Command();
 const collect = (value: string, previous: string[]): string[] => [...previous, value];
@@ -627,6 +628,16 @@ bundle
   .option('--json', 'Output as JSON')
   .action(async (name, options) => {
     await bundleDistributeCommand(name, options);
+  });
+
+bundle
+  .command('offline <out-dir>')
+  .description('Package OpenSpec, Superpowers, and CodeGraph offline install resources')
+  .option('--components <name>', 'Component to include', collect, [])
+  .option('--json', 'Output as JSON')
+  .action(async (outDir, options) => {
+    const result = await bundleOfflineCommand(outDir, options);
+    process.exitCode = exitCodeForCommandResult(result);
   });
 
 function errorMessage(error: unknown): string {
