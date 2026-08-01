@@ -2413,7 +2413,7 @@ git commit -m "feat(bundle): add comet bundle offline packaging command"
 - Consumes: `diagnoseOfflineSource`（`../../domains/external-source/diagnose.js`）
 - Produces: `DoctorOptions` 增加 `source?: string`；新增 `checkOfflineSource(source)` 返回 `CheckResult`，在 `collectResults`/`collectResultsWithContext` 中当 `options.source` 存在时插入 results
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `test/app/doctor.test.ts` 增量 describe：
 
@@ -2442,12 +2442,12 @@ describe('doctor offline source', () => {
     expect(offlineCheck.status).toBe('fail');
 ```
 
-- [ ] **Step 2: 运行测试验证失败**
+- [x] **Step 2: 运行测试验证失败**
 
 Run: `npx vitest run test/app/doctor.test.ts`
 Expected: 新用例 FAIL
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `app/commands/doctor.ts` 新增：
 
@@ -2479,12 +2479,12 @@ if (options.source) {
   .option('--source <source>', 'Diagnose an offline external dependency source')
 ```
 
-- [ ] **Step 4: 运行测试验证通过**
+- [x] **Step 4: 运行测试验证通过**
 
 Run: `npx vitest run test/app/doctor.test.ts test/app/cli-help.test.ts`
 Expected: 全部 PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/commands/doctor.ts app/cli/index.ts test/app/doctor.test.ts
