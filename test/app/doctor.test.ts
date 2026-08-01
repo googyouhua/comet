@@ -1649,3 +1649,22 @@ describe('doctor command', () => {
     expect(output).toContain('next: top-level-invalid: inspect .comet.yaml and rerun comet doctor');
   });
 });
+
+describe('doctor offline source', () => {
+  it('reports an error for a missing offline source', async () => {
+    const { doctorCommand } = await import('../../app/commands/doctor.js');
+    const output: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((line) => output.push(String(line)));
+    try {
+      await doctorCommand('/tmp/project', { json: true, source: '/definitely/missing/source' });
+    } finally {
+      spy.mockRestore();
+    }
+    const parsed = JSON.parse(output.join('\n')) as {
+      results: Array<{ check: string; status: string }>;
+    };
+    const offlineCheck = parsed.results.find((r) => r.check.includes('offline source'));
+    expect(offlineCheck).toBeDefined();
+    expect(offlineCheck?.status).toBe('fail');
+  });
+});

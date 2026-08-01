@@ -63,6 +63,7 @@ import type { WorkflowProjectConfig } from '../../domains/workflow-contract/type
 import { resolveHookWorkflowOwner } from '../../domains/comet-entry/hook-router.js';
 import type { InitWorkflowSelection } from '../../domains/comet-entry/types.js';
 import { inspectGitWorktree } from '../../platform/paths/git-worktree.js';
+import { diagnoseOfflineSource } from '../../domains/external-source/diagnose.js';
 
 interface CheckResult {
   check: string;
@@ -1396,6 +1397,15 @@ async function repairDoctorState(
   return repaired;
 }
 
+async function checkOfflineSource(source: string): Promise<CheckResult> {
+  const diagnostic = await diagnoseOfflineSource(source);
+  return {
+    check: `offline source (${diagnostic.form})`,
+    status: diagnostic.status === 'ok' ? 'pass' : diagnostic.status === 'warn' ? 'warn' : 'fail',
+    message: diagnostic.messages.join('; '),
+  };
+}
+
 function icon(status: string): string {
   if (status === 'pass') return '✓';
   if (status === 'warn') return '⚠';
@@ -1409,6 +1419,7 @@ interface DoctorOptions {
   strategy?: 'continue' | 'rollback';
   scope?: DoctorScope;
   homeDir?: string;
+  source?: string;
 }
 
 export async function doctorCommand(
@@ -1438,6 +1449,9 @@ export async function doctorCommand(
     options.homeDir === undefined
       ? await collectResults(projectPath, scope)
       : await collectResultsWithContext(projectPath, scope, context);
+  if (options.source) {
+    report.results.push(await checkOfflineSource(options.source));
+  }
   const { results, runtime, codegraph } = report;
   const healthy = results.every((result) => result.status !== 'fail');
   const status = healthy ? 'passed' : 'failed';

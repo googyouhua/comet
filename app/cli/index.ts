@@ -163,6 +163,7 @@ program
       'project',
     ]),
   )
+  .option('--source <source>', 'Diagnose an offline external dependency source')
   .action(async (targetPath = '.', options) => {
     await doctorCommand(targetPath, options);
   });
