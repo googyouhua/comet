@@ -90,6 +90,7 @@ export type TranslationKey =
   | 'offlineRequiresSource'
   | 'offlineMissingDependency'
   | 'offlineSourceInvalid'
+  | 'offlineSkipSelfUpdate'
   | 'installingFromSource'
   | 'bundleOfflineTitle'
   | 'bundleOfflineCreated'
@@ -190,6 +191,7 @@ const TRANSLATIONS: Record<Language, Record<TranslationKey, string>> = {
     offlineMissingDependency:
       'offline mode requires a source for every selected dependency; missing:',
     offlineSourceInvalid: 'invalid --source value:',
+    offlineSkipSelfUpdate: 'offline mode skips Comet self-update',
     installingFromSource: 'Installing from offline source',
     bundleOfflineTitle: 'Building offline bundle',
     bundleOfflineCreated: 'Offline bundle created at',
@@ -286,6 +288,7 @@ const TRANSLATIONS: Record<Language, Record<TranslationKey, string>> = {
     offlineRequiresSource: '--offline 必须搭配 --source <source>：提供镜像根目录、清单文件或离线包',
     offlineMissingDependency: '离线模式下每个选中依赖都必须声明来源；缺失：',
     offlineSourceInvalid: '无效的 --source 值：',
+    offlineSkipSelfUpdate: '离线模式跳过 Comet 自身更新',
     installingFromSource: '正在从离线来源安装',
     bundleOfflineTitle: '正在打包离线包',
     bundleOfflineCreated: '离线包已生成：',

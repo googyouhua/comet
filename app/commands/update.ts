@@ -1246,9 +1246,13 @@ async function updateSingleProject(
   let npmReason: string | undefined = options.npmSkipReason;
   let npmCommand: string | null = null;
   const skipPackageSelfUpdate = options.skipPackageSelfUpdate ?? options.skipNpm === true;
+  const offlineSkipsSelfUpdate = options.offline === true && !skipPackageSelfUpdate;
   const skipRepeatedGlobalNpm =
     !skipPackageSelfUpdate && packageScope === 'global' && options.skipGlobalNpmUpdate === true;
-  if (skipRepeatedGlobalNpm) {
+  if (offlineSkipsSelfUpdate) {
+    npmReason = 'self-update disabled in offline mode';
+    log(`  ${t(lang, 'updatingNpmPackage')}: ${t(lang, 'offlineSkipSelfUpdate')}`);
+  } else if (skipRepeatedGlobalNpm) {
     npmReason = 'global scope self-update already attempted';
     log(`  ${t(lang, 'updatingNpmPackage')}: skipped (global scope already attempted)`);
   } else if (!skipPackageSelfUpdate) {

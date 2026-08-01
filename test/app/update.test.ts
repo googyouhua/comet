@@ -3417,5 +3417,40 @@ describe('update command helpers', () => {
       expect(mockedInstallCodegraph).not.toHaveBeenCalled();
       expect(mockedSpawn).not.toHaveBeenCalled();
     });
+
+    it('skips Comet npm self-update under --offline even when self-update is explicitly requested', async () => {
+      await arrangeClassicDocsOpenSpecUpdate(tmpDir);
+      const mirrorRoot = path.join(tmpDir, 'mirror');
+      await fs.mkdir(path.join(mirrorRoot, 'openspec'), { recursive: true });
+      await fs.mkdir(path.join(mirrorRoot, 'codegraph'), { recursive: true });
+      mockedSelect.mockResolvedValueOnce(true as never);
+
+      const fakeHome = path.join(tmpDir, 'fake-home-update-offline-self-update');
+      const homeSpy = vi.spyOn(os, 'homedir').mockReturnValue(fakeHome);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        await updateCommand(tmpDir, {
+          currentProject: true,
+          installMode: 'copy',
+          offline: true,
+          selfUpdate: true,
+          json: true,
+          source: mirrorRoot,
+        });
+        const result = JSON.parse(log.mock.calls.map((call) => call.join(' ')).join('\n'));
+        expect(result.npm).toMatchObject({
+          scope: 'global',
+          status: 'skipped',
+          command: null,
+          reason: 'self-update disabled in offline mode',
+        });
+      } finally {
+        log.mockRestore();
+        homeSpy.mockRestore();
+      }
+
+      expect(mockedGetLatestVersion).not.toHaveBeenCalled();
+      expect(mockedSpawn).not.toHaveBeenCalled();
+    });
   });
 });
