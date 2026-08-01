@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 import { classifySource } from './parse.js';
 import { readSourcesYaml, inferMirrorSubdirs } from './sources-yaml.js';
+import type { SourcesYamlDocument } from './sources-yaml.js';
 import { isTarGz } from './tar.js';
 import type { ExternalDependencyId, SourceFormKind } from './types.js';
 
@@ -77,7 +78,17 @@ async function diagnoseManifest(source: string): Promise<OfflineSourceDiagnostic
   }
   const text = await fs.promises.readFile(source, 'utf8');
   const { parseSourcesYaml } = await import('./sources-yaml.js');
-  const doc = parseSourcesYaml(text);
+  let doc: SourcesYamlDocument;
+  try {
+    doc = parseSourcesYaml(text);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      form: 'manifest',
+      status: 'error',
+      messages: [`manifest "${source}" is not parseable: ${message}`],
+    };
+  }
   const messages: string[] = [];
   for (const dep of DEP_IDS) {
     const value = doc.sources[dep];
@@ -108,7 +119,17 @@ export async function diagnoseOfflineSource(source: string): Promise<OfflineSour
   if (form === 'manifest') return diagnoseManifest(source);
   const root = path.resolve(source);
   const messages: string[] = [];
-  const document = await readSourcesYaml(root);
+  let document: SourcesYamlDocument | null;
+  try {
+    document = await readSourcesYaml(root);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      form,
+      status: 'error',
+      messages: [`sources.yaml in "${root}" is not parseable: ${message}`],
+    };
+  }
   const declared = document ? document.sources : {};
   for (const dep of DEP_IDS) {
     const value = declared[dep];

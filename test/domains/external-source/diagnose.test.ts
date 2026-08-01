@@ -41,6 +41,47 @@ describe('external-source diagnose', () => {
     expect(result.messages.join(' ')).toMatch(/superpowers/i);
   });
 
+  it('reports ok for a manifest whose declared sources all exist', async () => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'manifest.yaml'),
+      'sources:\n  codegraph: npm://reg.example\n',
+    );
+    const { diagnoseOfflineSource } = await import('../../../domains/external-source/diagnose.js');
+    const result = await diagnoseOfflineSource(path.join(tmpDir, 'manifest.yaml'));
+    expect(result.form).toBe('manifest');
+    expect(result.status).toBe('ok');
+  });
+
+  it('flags a manifest declaring a source whose path is missing', async () => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'manifest.yaml'),
+      'sources:\n  superpowers: /definitely/not/here\n',
+    );
+    const { diagnoseOfflineSource } = await import('../../../domains/external-source/diagnose.js');
+    const result = await diagnoseOfflineSource(path.join(tmpDir, 'manifest.yaml'));
+    expect(result.form).toBe('manifest');
+    expect(result.status).toBe('error');
+    expect(result.messages.join(' ')).toMatch(/superpowers/i);
+  });
+
+  it('reports error instead of rejecting on a malformed YAML manifest', async () => {
+    fs.writeFileSync(path.join(tmpDir, 'manifest.yaml'), 'sources:\n  codegraph: [unclosed\n');
+    const { diagnoseOfflineSource } = await import('../../../domains/external-source/diagnose.js');
+    const result = await diagnoseOfflineSource(path.join(tmpDir, 'manifest.yaml'));
+    expect(result.form).toBe('manifest');
+    expect(result.status).toBe('error');
+  });
+
+  it('reports error instead of rejecting on a malformed mirror-root sources.yaml', async () => {
+    const root = path.join(tmpDir, 'mirror');
+    fs.mkdirSync(root);
+    fs.writeFileSync(path.join(root, 'sources.yaml'), 'sources:\n  codegraph: [unclosed\n');
+    const { diagnoseOfflineSource } = await import('../../../domains/external-source/diagnose.js');
+    const result = await diagnoseOfflineSource(root);
+    expect(result.form).toBe('mirror-root');
+    expect(result.status).toBe('error');
+  });
+
   it('reports ok for a valid offline package with a fresh builtAt', async () => {
     const { buildOfflineManifest } = await import('../../../domains/external-source/bundle.js');
     const { createTarGzFromDir } = await import('../../../domains/external-source/tar.js');
