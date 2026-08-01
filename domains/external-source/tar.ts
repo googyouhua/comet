@@ -61,7 +61,7 @@ function tarBlocks(entries: TarEntry[]): Buffer[] {
   const blocks: Buffer[] = [];
   for (const entry of entries) {
     const entryName = normalizeEntryPath(entry.path);
-    if (entryName.length > 100) {
+    if (Buffer.byteLength(entryName, 'utf8') > 100) {
       const nameBuffer = Buffer.from(entryName, 'utf8');
       const longHeader = makeHeader(
         { path: entryName, type: 'file', data: nameBuffer },
@@ -72,7 +72,7 @@ function tarBlocks(entries: TarEntry[]): Buffer[] {
       blocks.push(longHeader, nameBuffer);
       blocks.push(Buffer.alloc((BLOCK_SIZE - (nameBuffer.length % BLOCK_SIZE)) % BLOCK_SIZE));
     }
-    blocks.push(makeHeader(entry, entryName.slice(0, 100)));
+    blocks.push(makeHeader(entry, entryName));
     if (entry.type === 'file' && entry.data && entry.data.length > 0) {
       blocks.push(entry.data);
       blocks.push(Buffer.alloc((BLOCK_SIZE - (entry.data.length % BLOCK_SIZE)) % BLOCK_SIZE));
@@ -121,6 +121,14 @@ function safeJoin(destDir: string, entryPath: string): string {
   return resolved;
 }
 
+function parsePaxPath(pax: string): string | null {
+  for (const record of pax.split('\n')) {
+    const match = /^(\d+)\s+([^=]+)=([^\n]*)$/u.exec(record);
+    if (match && match[2] === 'path') return match[3];
+  }
+  return null;
+}
+
 export async function extractTarGz(tarGz: Buffer, destDir: string): Promise<string[]> {
   if (!isTarGz(tarGz)) throw new Error('Not a gzip archive');
   const tar = gunzipSync(tarGz);
@@ -167,8 +175,8 @@ export async function extractTarGz(tarGz: Buffer, destDir: string): Promise<stri
     }
     if (type === 'x') {
       const pax = tar.subarray(offset + BLOCK_SIZE, offset + BLOCK_SIZE + size).toString('utf8');
-      const match = /(?:^|\n)path=([^\n]+)/u.exec(pax);
-      if (match) pendingPaxPath = match[1];
+      const paxPath = parsePaxPath(pax);
+      if (paxPath !== null) pendingPaxPath = paxPath;
       offset += BLOCK_SIZE + Math.ceil(size / BLOCK_SIZE) * BLOCK_SIZE;
       continue;
     }

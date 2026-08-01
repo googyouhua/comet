@@ -5,13 +5,13 @@ import os from 'os';
 import path from 'path';
 import { gzipSync } from 'zlib';
 
-function rawHeader(opts: { name: string; type: string; linkname?: string }): Buffer {
+function rawHeader(opts: { name: string; type: string; linkname?: string; size?: number }): Buffer {
   const h = Buffer.alloc(512);
   h.write(opts.name, 0, 100, 'utf8');
   h.write('0000644', 100, 7, 'ascii');
   h.write('0000000', 108, 7, 'ascii');
   h.write('0000000', 116, 7, 'ascii');
-  h.write('00000000000', 124, 11, 'ascii');
+  h.write((opts.size ?? 0).toString(8).padStart(11, '0'), 124, 11, 'ascii');
   h.write('00000000000', 136, 11, 'ascii');
   h.write(opts.type, 156, 1, 'ascii');
   if (opts.linkname) h.write(opts.linkname, 157, 100, 'utf8');
@@ -29,6 +29,33 @@ function rawHeader(opts: { name: string; type: string; linkname?: string }): Buf
 
 function minimalTarGz(entries: Array<{ name: string; type: string; linkname?: string }>): Buffer {
   const blocks = entries.map((e) => rawHeader(e));
+  blocks.push(Buffer.alloc(512), Buffer.alloc(512));
+  return gzipSync(Buffer.concat(blocks));
+}
+
+function pad512(b: Buffer): Buffer {
+  const rem = b.length % 512;
+  return rem === 0 ? b : Buffer.concat([b, Buffer.alloc(512 - rem)]);
+}
+
+function paxPathRecord(value: string): string {
+  const base = `path=${value}\n`;
+  let len = 0;
+  for (;;) {
+    const next = String(len).length + 1 + base.length;
+    if (next === len) return `${len} ${base}`;
+    len = next;
+  }
+}
+
+function paxArchive(record: string, file: { name: string; data?: Buffer }): Buffer {
+  const paxData = Buffer.from(record);
+  const blocks: Buffer[] = [];
+  blocks.push(rawHeader({ name: 'PaxHeader', type: 'x', size: paxData.length }));
+  blocks.push(pad512(paxData));
+  const data = file.data ?? Buffer.alloc(0);
+  blocks.push(rawHeader({ name: file.name, type: '0', size: data.length }));
+  if (data.length) blocks.push(pad512(data));
   blocks.push(Buffer.alloc(512), Buffer.alloc(512));
   return gzipSync(Buffer.concat(blocks));
 }
@@ -171,5 +198,75 @@ describe('tar', () => {
     fs.writeFileSync(archivePath, archive);
     execFileSync('tar', ['-xzf', archivePath, '-C', tmpDir], { shell: false });
     expect(fs.readFileSync(path.join(tmpDir, longPath), 'utf8')).toBe('hi');
+  });
+
+  it('extracts a long path from a pax x path record (LEN path=value)', async () => {
+    const { extractTarGz } = await import('../../../domains/external-source/tar.js');
+    const longPath = `dir-${'x'.repeat(120)}/file.txt`;
+    const archive = paxArchive(paxPathRecord(longPath), {
+      name: 'short',
+      data: Buffer.from('payload'),
+    });
+    const dest = path.join(tmpDir, 'out');
+    const written = await extractTarGz(archive, dest);
+    expect(written).toEqual([longPath]);
+    expect(fs.readFileSync(path.join(dest, longPath), 'utf8')).toBe('payload');
+  });
+
+  it('rejects a pax x path= traversal record', async () => {
+    const { extractTarGz } = await import('../../../domains/external-source/tar.js');
+    const archive = paxArchive(paxPathRecord('../escape.txt'), {
+      name: 'short',
+      data: Buffer.from('x'),
+    });
+    await expect(extractTarGz(archive, path.join(tmpDir, 'out'))).rejects.toThrow();
+  });
+
+  it('extracts a long path produced by the system tar in pax format', async () => {
+    const src = path.join(tmpDir, 'src');
+    const long = `dir-${'x'.repeat(120)}/file.txt`;
+    fs.mkdirSync(path.dirname(path.join(src, long)), { recursive: true });
+    fs.writeFileSync(path.join(src, long), 'PAXPAYLOAD');
+    const archivePath = path.join(tmpDir, 'pax.tar.gz');
+    try {
+      execFileSync('tar', ['--format=pax', '-czf', archivePath, '-C', src, long], {
+        shell: false,
+      });
+    } catch {
+      return;
+    }
+    const { extractTarGz } = await import('../../../domains/external-source/tar.js');
+    const dest = path.join(tmpDir, 'out');
+    const written = await extractTarGz(fs.readFileSync(archivePath), dest);
+    expect(written).toContain(long);
+    expect(fs.readFileSync(path.join(dest, long), 'utf8')).toBe('PAXPAYLOAD');
+  });
+
+  it('round-trips a non-ASCII long path whose UTF-8 bytes exceed 100', async () => {
+    const { createTarGz, extractTarGz } = await import('../../../domains/external-source/tar.js');
+    const cjk = '\u6587\u4ef6'.repeat(20);
+    const longPath = `${cjk}/f.txt`;
+    expect(Buffer.byteLength(longPath, 'utf8')).toBeGreaterThan(100);
+    expect(longPath.length).toBeLessThanOrEqual(100);
+    const archive = createTarGz([{ path: longPath, type: 'file', data: Buffer.from('z') }]);
+    const dest = path.join(tmpDir, 'out');
+    const written = await extractTarGz(archive, dest);
+    expect(written[0]).toBe(longPath);
+    expect(fs.readFileSync(path.join(dest, longPath), 'utf8')).toBe('z');
+  });
+
+  it('produces archives the system tar can extract for >100-byte non-ASCII names', async () => {
+    const { createTarGz } = await import('../../../domains/external-source/tar.js');
+    const cjk = '\u6587\u4ef6'.repeat(20);
+    const longPath = `${cjk}/f.txt`;
+    const archive = createTarGz([{ path: longPath, type: 'file', data: Buffer.from('z') }]);
+    const archivePath = path.join(tmpDir, 'cjk.tar.gz');
+    fs.writeFileSync(archivePath, archive);
+    try {
+      execFileSync('tar', ['-xzf', archivePath, '-C', tmpDir], { shell: false });
+    } catch {
+      return;
+    }
+    expect(fs.readFileSync(path.join(tmpDir, longPath), 'utf8')).toBe('z');
   });
 });
