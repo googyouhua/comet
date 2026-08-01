@@ -141,7 +141,7 @@ export async function extractTarGz(tarGz: Buffer, destDir: string): Promise<stri
     const name = tar
       .subarray(offset, offset + 100)
       .toString('utf8')
-      .replace(/\u0000.*$/u, '');
+      .split('\u0000')[0];
     return name || null;
   };
   const readSize = (): number =>
@@ -169,7 +169,7 @@ export async function extractTarGz(tarGz: Buffer, destDir: string): Promise<stri
       pendingName = tar
         .subarray(offset + BLOCK_SIZE, offset + BLOCK_SIZE + size)
         .toString('utf8')
-        .replace(/\u0000.*$/u, '');
+        .split('\u0000')[0];
       offset += BLOCK_SIZE + Math.ceil(size / BLOCK_SIZE) * BLOCK_SIZE;
       continue;
     }

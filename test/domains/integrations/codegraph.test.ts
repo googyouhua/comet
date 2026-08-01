@@ -253,7 +253,7 @@ describe('codegraph offline sources', () => {
     });
     expect(vi.mocked(execFileSync)).toHaveBeenCalledWith(
       expect.any(String),
-      expect.not.arrayContaining(['@colbymchenry/codegraph']),
+      ['install', '-g', '/opt/mirrors/codegraph-1.tgz'],
       expect.anything(),
     );
   });
