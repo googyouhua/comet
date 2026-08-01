@@ -1895,7 +1895,7 @@ git commit -m "feat(integrations): support registry and local sources for CodeGr
   - `bundleOfflineComponents`
   - `bundleOfflineManifest`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `test/app/cli-eval-options.test.ts` 或 `test/app/init.test.ts` 中不存在针对 i18n 的独立断言测试；此处以「类型完整性」为验证：`TRANSLATIONS` 两个 locale 必须包含全部 `TranslationKey`（TS 类型 `Record<Language, Record<TranslationKey, string>>` 编译期保证）。先更新类型再补文案，编译通过即为验证。
 
@@ -1938,14 +1938,14 @@ zh：
     bundleOfflineManifest: '清单',
 ```
 
-- [ ] **Step 2: 验证编译通过**
+- [x] **Step 2: 验证编译通过**
 
 Run: `npx tsc --noEmit`
 Expected: 无类型错误（两个 locale 都覆盖新 key）
 
 > 若仓库不提供独立 `tsc --noEmit` 脚本，用 `npx vitest run test/app/init.test.ts test/app/cli-smoke.test.ts` 作为编译冒烟；两者都通过即代表类型一致。
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add app/commands/i18n.ts
