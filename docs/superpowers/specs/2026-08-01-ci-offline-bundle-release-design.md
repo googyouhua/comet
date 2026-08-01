@@ -2,6 +2,8 @@
 comet_change: ci-offline-bundle-release
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-08-01-ci-offline-bundle-release
+status: final
 ---
 
 # CI 离线打包与 Release 发布 — 技术设计

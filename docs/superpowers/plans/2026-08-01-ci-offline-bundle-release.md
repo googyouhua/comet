@@ -2,6 +2,7 @@
 change: ci-offline-bundle-release
 design-doc: docs/superpowers/specs/2026-08-01-ci-offline-bundle-release-design.md
 base-ref: 905617874d22e645e575f88a6b0ba59e29d0f38f
+archived-with: 2026-08-01-ci-offline-bundle-release
 ---
 
 # CI 离线打包与 Release 发布 实施计划
